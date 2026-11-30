@@ -1,9 +1,14 @@
 package org.opentrafficsim.editor.listeners;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import javax.swing.JComboBox;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
+import org.djutils.event.EventType;
+import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.ScenarioWrapper;
 import org.opentrafficsim.editor.XsdPaths;
@@ -25,6 +30,16 @@ import org.opentrafficsim.editor.XsdTreeNodeRoot;
 public class ChangesListener implements EventListener
 {
 
+    /** Event types on all nodes that constitute a change. */
+    private static final EventType[] NODE_EVENT_TYPES = {XsdTreeNode.MOVED, XsdTreeNode.VALUE_CHANGED,
+            XsdTreeNode.OPTION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED, XsdTreeNode.ACTIVATION_CHANGED};
+
+    /** Subscriptions to nodes and root lifecycle events. */
+    private final Subscriptions subscriptions = new Subscriptions();
+
+    /** Subscriptions to scenario names, by scenario node. */
+    private final Map<XsdTreeNode, AutoCloseable> scenarioNameSubscriptions = new HashMap<>();
+
     /** Editor. */
     private final OtsEditor editor;
 
@@ -37,45 +52,36 @@ public class ChangesListener implements EventListener
     /**
      * Constructor.
      * @param editor editor.
+     * @param root root of the tree to listen to.
      * @param scenario scenario drop down list.
      */
-    public ChangesListener(final OtsEditor editor, final JComboBox<ScenarioWrapper> scenario)
+    public ChangesListener(final OtsEditor editor, final XsdTreeNodeRoot root, final JComboBox<ScenarioWrapper> scenario)
     {
         this.editor = editor;
         this.scenario = scenario;
         this.scenarioNameListener = (event) -> this.scenario.repaint();
+        this.subscriptions.add(Subscriptions.subtree(root, this, NODE_EVENT_TYPES));
+        this.subscriptions.add(Subscriptions.created(root, (node) -> true, this::nodeCreated));
+        this.subscriptions.add(Subscriptions.removed(root, (node) -> true, this::nodeRemoved));
+    }
+
+    /**
+     * Destroy this listener and remove all subscriptions.
+     */
+    public void destroy()
+    {
+        this.subscriptions.close();
+        for (AutoCloseable subscription : this.scenarioNameSubscriptions.values())
+        {
+            close(subscription);
+        }
+        this.scenarioNameSubscriptions.clear();
     }
 
     @Override
     public void notify(final Event event)
     {
-        if (event.getType().equals(XsdTreeNodeRoot.NODE_CREATED))
-        {
-            XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
-            node.addListener(this, XsdTreeNode.MOVED);
-            node.addListener(this, XsdTreeNode.VALUE_CHANGED);
-            node.addListener(this, XsdTreeNode.OPTION_CHANGED);
-            node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-            node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
-            if (node.getPathString().equals(XsdPaths.SCENARIO))
-            {
-                insertScenario(node);
-            }
-        }
-        else if (event.getType().equals(XsdTreeNodeRoot.NODE_REMOVED))
-        {
-            XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
-            node.removeListener(this, XsdTreeNode.MOVED);
-            node.removeListener(this, XsdTreeNode.VALUE_CHANGED);
-            node.removeListener(this, XsdTreeNode.OPTION_CHANGED);
-            node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-            node.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
-            if (node.getPathString().equals(XsdPaths.SCENARIO))
-            {
-                removeScenario(node);
-            }
-        }
-        else if (event.getType().equals(XsdTreeNode.MOVED))
+        if (event.getType().equals(XsdTreeNode.MOVED))
         {
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
             if (node.getPathString().equals(XsdPaths.SCENARIO))
@@ -121,6 +127,32 @@ public class ChangesListener implements EventListener
     }
 
     /**
+     * Handles a created node.
+     * @param node created node.
+     */
+    private void nodeCreated(final XsdTreeNode node)
+    {
+        if (node.getPathString().equals(XsdPaths.SCENARIO))
+        {
+            insertScenario(node);
+        }
+        this.editor.setUnsavedChanges(true);
+    }
+
+    /**
+     * Handles a removed node.
+     * @param node removed node.
+     */
+    private void nodeRemoved(final XsdTreeNode node)
+    {
+        if (node.getPathString().equals(XsdPaths.SCENARIO))
+        {
+            removeScenario(node);
+        }
+        this.editor.setUnsavedChanges(true);
+    }
+
+    /**
      * Insert scenario node in drop down list.
      * @param node scenario node Ots.Scenarios.Scenario.
      */
@@ -144,7 +176,13 @@ public class ChangesListener implements EventListener
         if (itemOfNode == null || !itemOfNode.scenarioNode().equals(node))
         {
             this.scenario.insertItemAt(new ScenarioWrapper(node), index);
-            node.addListener(this.scenarioNameListener, XsdTreeNode.ATTRIBUTE_CHANGED);
+            AutoCloseable previous =
+                    this.scenarioNameSubscriptions.put(node,
+                            Subscriptions.on(node, XsdTreeNode.ATTRIBUTE_CHANGED, this.scenarioNameListener));
+            if (previous != null)
+            {
+                close(previous);
+            }
         }
     }
 
@@ -162,7 +200,27 @@ public class ChangesListener implements EventListener
                 break;
             }
         }
-        node.removeListener(this.scenarioNameListener, XsdTreeNode.ATTRIBUTE_CHANGED);
+        AutoCloseable subscription = this.scenarioNameSubscriptions.remove(node);
+        if (subscription != null)
+        {
+            close(subscription);
+        }
+    }
+
+    /**
+     * Closes a subscription.
+     * @param subscription subscription to close.
+     */
+    private void close(final AutoCloseable subscription)
+    {
+        try
+        {
+            subscription.close();
+        }
+        catch (Exception exception)
+        {
+            throw new OtsRuntimeException("Unexpected exception while closing subscription.", exception);
+        }
     }
 
 }

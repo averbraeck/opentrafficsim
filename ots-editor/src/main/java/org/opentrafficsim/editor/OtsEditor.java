@@ -218,6 +218,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /** Eval wrapper, which maintains input parameters and notifies all dependent objects on changes. */
     private final EvalWrapper evalWrapper;
 
+    /** Listener to changes in the current tree. */
+    private ChangesListener changesListener;
+
     /** Tree table at the top in the right-hand side. */
     private JTreeTable treeTable;
 
@@ -1249,9 +1252,11 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.rightSplitPane.setDividerLocation(dividerLocation);
 
         final XsdTreeNodeRoot root = treeModel.getDataRoot();
-        EventListener listener = new ChangesListener(this, this.scenario);
-        root.addListener(listener, XsdTreeNodeRoot.NODE_CREATED);
-        root.addListener(listener, XsdTreeNodeRoot.NODE_REMOVED);
+        if (this.changesListener != null)
+        {
+            this.changesListener.destroy();
+        }
+        this.changesListener = new ChangesListener(this, root, this.scenario);
         fireEvent(NEW_FILE, root);
 
         setUnsavedChanges(false);
