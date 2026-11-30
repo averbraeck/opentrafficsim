@@ -2,17 +2,18 @@ package org.opentrafficsim.editor.extensions.map;
 
 import java.util.function.Consumer;
 
-import org.djutils.eval.Eval;
 import org.djutils.event.Event;
 import org.djutils.event.EventType;
 import org.djutils.event.LocalEventProducer;
 import org.djutils.metadata.MetaData;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.geometry.OtsShape;
+import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.EvalWrapper.EvalListener;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.xml.bindings.ExpressionAdapter;
 
 /**
@@ -39,6 +40,9 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
     /** Editor. */
     private final OtsEditor editor;
 
+    /** Subscriptions to changes in the evaluator. */
+    private final Subscriptions subscriptions = new Subscriptions();
+
     /** Whether this data is valid. */
     private boolean valid;
 
@@ -53,7 +57,7 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
         this.map = map;
         this.node = node;
         this.editor = editor;
-        this.editor.addEvalListener(this);
+        this.subscriptions.add(Subscriptions.eval(editor.getEval(), this));
     }
 
     /**
@@ -66,12 +70,12 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
     }
 
     /**
-     * Returns the evaluator for expressions.
-     * @return evaluator for expressions.
+     * Returns the evaluator wrapper for expressions.
+     * @return evaluator wrapper.
      */
-    public Eval getEval()
+    public EvalWrapper getEval()
     {
-        return this.editor.getEval().get();
+        return this.editor.getEval();
     }
 
     /**
@@ -104,12 +108,12 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
     }
 
     /**
-     * Destroy this data object, e.g. remove self as listener. Override and call super if subclasses remove their own listeners.
-     * Using weak references for listeners is another option to deal with obsolete listening.
+     * Destroy this data object and release its subscriptions. Override and call {@code super.destroy()} if subclasses create
+     * their own subscriptions or listeners.
      */
     public void destroy()
     {
-        this.editor.removeEvalListener(this);
+        this.subscriptions.close();
     }
 
     /**
@@ -259,7 +263,7 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
                 }
                 return;
             }
-            T value = adapter.unmarshal(stringValue).get(getEval());
+            T value = adapter.unmarshal(stringValue).get(getEval().get());
             execution.accept(value);
         }
         catch (IllegalArgumentException ex)

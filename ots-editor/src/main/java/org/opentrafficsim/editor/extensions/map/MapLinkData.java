@@ -424,7 +424,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 {
                     this.roadLayoutNode = selected;
                     this.definedRoadLayoutNode = null;
-                    this.roadLayoutListener = new RoadLayoutListener(selected, getEditor().getEval());
+                    this.roadLayoutListener = new RoadLayoutListener(selected, getEval());
                     this.roadLayoutListener.addListener(this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
                 }
                 else
@@ -447,7 +447,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 {
                     this.flattenerListener.destroy();
                 }
-                this.flattenerListener = new FlattenerListener(selected, getEditor().getEval());
+                this.flattenerListener = new FlattenerListener(selected, getEval());
             }
             setDirtyLayout();
             return;
@@ -583,7 +583,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         String nodeId;
         try
         {
-            nodeId = (String) getEval().evaluate(inputId.substring(1, inputId.length() - 1));
+            nodeId = (String) getEval().get().evaluate(inputId.substring(1, inputId.length() - 1));
         }
         catch (IllegalArgumentException ex)
         {
@@ -615,7 +615,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     {
         if (this.shapeListener.shapeNode != null && this.shapeListener.shapeNode.equals(node.getParent()))
         {
-            this.shapeListener.coordinates.put(node, Adapters.parseOrNull(getEval(), node.getValueOrDefault(), Point2d.class));
+            this.shapeListener.coordinates.put(node,
+                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Point2d.class));
             setDirtyAndCheckValidity();
             node.addListener(this.shapeListener, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
             node.addListener(this.shapeListener, XsdTreeNode.MOVED, ReferenceType.WEAK);
@@ -992,13 +993,15 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 return null;
             }
         }
-        StripeDefinition stripeDat = MapStripeDefinitionUtil.collectStripeData(stripeDataNode, overrideDataNode, getEval());
+        StripeDefinition stripeDat =
+                MapStripeDefinitionUtil.collectStripeData(stripeDataNode, overrideDataNode, getEval().get());
         phaseSync = stripeDat.phaseSync();
         dashOffset = stripeDat.dashOffset();
         lateralSync = stripeDat.lateralSync();
         elementNodes = stripeDat.elementNodes();
 
-        List<StripeElement> elements = MapStripeDefinitionUtil.createStripeElements(elementNodes, getEval(), this::setInvalid);
+        List<StripeElement> elements =
+                MapStripeDefinitionUtil.createStripeElements(elementNodes, getEval().get(), this::setInvalid);
         Length width = Length.ZERO;
         for (StripeElement element : elements)
         {
@@ -1643,20 +1646,21 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                     {
                         case "Coordinate":
                             this.coordinates.put(node,
-                                    Adapters.parseOrNull(getEval(), node.getValueOrDefault(), Point2d.class));
+                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Point2d.class));
                             break;
                         case "StartCurvature":
                             this.startCurvature =
-                                    Adapters.parseOrNull(getEval(), node.getValueOrDefault(), LinearDensity.class);
+                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), LinearDensity.class);
                             break;
                         case "EndCurvature":
-                            this.endCurvature = Adapters.parseOrNull(getEval(), node.getValueOrDefault(), LinearDensity.class);
+                            this.endCurvature =
+                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), LinearDensity.class);
                             break;
                         case "Length":
-                            this.length = Adapters.parseOrNull(getEval(), node.getValueOrDefault(), Length.class);
+                            this.length = Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Length.class);
                             break;
                         case "A":
-                            this.a = Adapters.parseOrNull(getEval(), node.getValueOrDefault(), Length.class);
+                            this.a = Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Length.class);
                             break;
                         default:
                             Logger.ots().warn(node.getNodeName()
@@ -1707,7 +1711,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             }
             // Bezier (0), Clothoid (1), Arc (0), i.e. last child
             MapLinkData.this.flattenerListener = new FlattenerListener(
-                    this.shapeNode.getChild(this.shapeNode.getChildCount() - 1), MapLinkData.this.getEditor().getEval());
+                    this.shapeNode.getChild(this.shapeNode.getChildCount() - 1), MapLinkData.this.getEval());
             MapLinkData.this.flattenerListener.addListener(MapLinkData.this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
             this.shapeNode.getChild(0).addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
         }
@@ -1742,11 +1746,11 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                         try
                         {
                             this.coordinates.put(child,
-                                    Adapters.parseOrNull(getEval(), child.getValueOrDefault(), Point2d.class));
+                                    Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(), Point2d.class));
                         }
                         catch (Exception ex)
                         {
-                            Adapters.parseOrNull(getEval(), child.getValueOrDefault(), Point2d.class);
+                            Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(), Point2d.class);
                             throw new OtsRuntimeException(
                                     "Expression adapter could not unmarshal value for polyline coordinate.");
                         }
@@ -1771,18 +1775,19 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                                 switch (child.getNodeName())
                                 {
                                     case "StartCurvature":
-                                        this.startCurvature =
-                                                Adapters.parseOrNull(getEval(), child.getValueOrDefault(), LinearDensity.class);
+                                        this.startCurvature = Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(),
+                                                LinearDensity.class);
                                         break;
                                     case "EndCurvature":
-                                        this.endCurvature =
-                                                Adapters.parseOrNull(getEval(), child.getValueOrDefault(), LinearDensity.class);
+                                        this.endCurvature = Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(),
+                                                LinearDensity.class);
                                         break;
                                     case "Length":
-                                        this.length = Adapters.parseOrNull(getEval(), child.getValueOrDefault(), Length.class);
+                                        this.length =
+                                                Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(), Length.class);
                                         break;
                                     case "A":
-                                        this.a = Adapters.parseOrNull(getEval(), child.getValueOrDefault(), Length.class);
+                                        this.a = Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(), Length.class);
                                         break;
                                     default:
                                         throw new OtsRuntimeException(
@@ -1829,23 +1834,23 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             switch (attribute)
             {
                 case "Shape":
-                    this.shape = Adapters.parseOrNull(getEval(), this.shapeNode.getAttributeValueOrDefault(attribute),
+                    this.shape = Adapters.parseOrNull(getEval().get(), this.shapeNode.getAttributeValueOrDefault(attribute),
                             Adapters.DOUBLE_POSITIVE_ADAPTER);
                     break;
                 case "Weighted":
-                    this.weighted = Adapters.parseOrNull(getEval(), this.shapeNode.getAttributeValueOrDefault(attribute),
+                    this.weighted = Adapters.parseOrNull(getEval().get(), this.shapeNode.getAttributeValueOrDefault(attribute),
                             Boolean.class);
                     break;
                 case "Length":
-                    this.length =
-                            Adapters.parseOrNull(getEval(), this.shapeNode.getAttributeValueOrDefault(attribute), Length.class);
+                    this.length = Adapters.parseOrNull(getEval().get(), this.shapeNode.getAttributeValueOrDefault(attribute),
+                            Length.class);
                     break;
                 case "Radius":
-                    this.radius =
-                            Adapters.parseOrNull(getEval(), this.shapeNode.getAttributeValueOrDefault(attribute), Length.class);
+                    this.radius = Adapters.parseOrNull(getEval().get(), this.shapeNode.getAttributeValueOrDefault(attribute),
+                            Length.class);
                     break;
                 case "Direction":
-                    this.direction = Adapters.parseOrNull(getEval(), this.shapeNode.getAttributeValueOrDefault(attribute),
+                    this.direction = Adapters.parseOrNull(getEval().get(), this.shapeNode.getAttributeValueOrDefault(attribute),
                             ArcDirection.class);
                     break;
                 default:

@@ -103,7 +103,6 @@ import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.editor.DocumentReader.DocumentResource;
-import org.opentrafficsim.editor.EvalWrapper.EvalListener;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.listeners.AttributesKeyListener;
 import org.opentrafficsim.editor.listeners.AttributesListSelectionListener;
@@ -2261,24 +2260,6 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     public EvalWrapper getEval()
     {
         return this.evalWrapper;
-    }
-
-    /**
-     * Adds listener to changes in the evaluator, i.e. added, removed or changed input parameters.
-     * @param listener listener.
-     */
-    public void addEvalListener(final EvalListener listener)
-    {
-        this.evalWrapper.addListener(listener);
-    }
-
-    /**
-     * Removes listener to changes in the evaluator, i.e. added, removed or changed input parameters.
-     * @param listener listener.
-     */
-    public void removeEvalListener(final EvalListener listener)
-    {
-        this.evalWrapper.removeListener(listener);
     }
 
     /**
