@@ -30,7 +30,7 @@ import org.opentrafficsim.editor.XsdTreeNodeRoot;
  * </p>
  * @author Wouter Schakel
  */
-public final class Subscriptions implements AutoCloseable
+public class Subscriptions implements AutoCloseable
 {
 
     /** Subscriptions, in registration order. */
@@ -150,8 +150,8 @@ public final class Subscriptions implements AutoCloseable
      * @param types event types
      * @return handle that removes the listeners
      */
-    public static AutoCloseable node(final XsdTreeNode node, final EventListener listener,
-            final ReferenceType referenceType, final EventType... types)
+    public static AutoCloseable node(final XsdTreeNode node, final EventListener listener, final ReferenceType referenceType,
+            final EventType... types)
     {
         Throw.whenNull(node, "node");
         Throw.whenNull(listener, "listener");
