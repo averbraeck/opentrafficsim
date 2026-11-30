@@ -862,7 +862,7 @@ public final class EditorMap extends JPanel implements EventListener
         }
         else if (node.getPathString().endsWith("LaneOverride") || node.getPathString().endsWith("StripeOverride"))
         {
-            ChangeListener listener = new ChangeListener(node)
+            ChangeListener listener = new ChangeListener(node, this.editor.getEval())
             {
                 @Override
                 public void notify(final Event event)
@@ -1187,7 +1187,7 @@ public final class EditorMap extends JPanel implements EventListener
             }
             else
             {
-                Icon icon = RoadLayoutIcon.create(listener.getData(), this.editor.getEval());
+                Icon icon = RoadLayoutIcon.create(listener.getData(), listener.getEval());
                 if (icon == null)
                 {
                     this.roadLayoutIcons.remove(node);
@@ -1441,7 +1441,7 @@ public final class EditorMap extends JPanel implements EventListener
      */
     private void addRoadLayout(final XsdTreeNode node)
     {
-        RoadLayoutListener roadLayoutListener = new RoadLayoutListener(node, () -> this.editor.getEval());
+        RoadLayoutListener roadLayoutListener = new RoadLayoutListener(node, this.editor.getEval());
         for (MapLinkData linkData : this.links.keySet())
         {
             if (!linkData.isConnector())
@@ -1479,17 +1479,15 @@ public final class EditorMap extends JPanel implements EventListener
     {
         if (this.networkFlattenerListener != null)
         {
-            this.editor.removeEvalListener(this.networkFlattenerListener);
             this.networkFlattenerListener.destroy();
         }
-        this.networkFlattenerListener = new FlattenerListener(node, () -> this.editor.getEval());
+        this.networkFlattenerListener = new FlattenerListener(node, this.editor.getEval());
         for (MapLinkData linkData : this.links.keySet())
         {
             if (!linkData.isConnector())
             {
                 this.networkFlattenerListener.addListener(linkData, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
             }
-            this.editor.addEvalListener(this.networkFlattenerListener);
         }
         node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED, ReferenceType.WEAK);
     }
@@ -1501,7 +1499,6 @@ public final class EditorMap extends JPanel implements EventListener
     {
         if (this.networkFlattenerListener != null)
         {
-            this.editor.removeEvalListener(this.networkFlattenerListener);
             this.networkFlattenerListener.destroy();
         }
         for (MapLinkData linkData : this.links.keySet())

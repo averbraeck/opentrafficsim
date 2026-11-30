@@ -1,19 +1,16 @@
 package org.opentrafficsim.editor.extensions.map;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-
 import org.djutils.eval.Eval;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.event.EventType;
 import org.djutils.event.LocalEventProducer;
-import org.djutils.event.reference.ReferenceType;
 import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
+import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.EvalWrapper.EvalListener;
 import org.opentrafficsim.editor.XsdTreeNode;
-import org.opentrafficsim.editor.XsdTreeNodeRoot;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 
 /**
  * Generic implementation to listen to any changes under a node, including its own attributes and activation status. All events
@@ -31,149 +28,94 @@ public class ChangeListener extends LocalEventProducer implements EventListener,
     public static final EventType CHANGE_EVENT = new EventType("CHANGEEVENT", new MetaData("Change event",
             "When any element under a node has changed", new ObjectDescriptor("Node", "Main node", XsdTreeNode.class)));
 
-    /** Root element. */
-    private final XsdTreeNodeRoot root;
+    /** Event types on accepted nodes that constitute a change. */
+    private static final EventType[] NODE_EVENT_TYPES = {XsdTreeNode.ACTIVATION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED,
+            XsdTreeNode.MOVED, XsdTreeNode.OPTION_CHANGED, XsdTreeNode.VALUE_CHANGED};
+
+    /** Subscriptions to nodes and root lifecycle events. */
+    private final Subscriptions subscriptions = new Subscriptions();
 
     /** Main node, under which elements are located. */
     private final XsdTreeNode node;
 
-    /** Set of all elements that, when removed, change the layout. */
-    private final Set<XsdTreeNode> elementNodes = new LinkedHashSet<>();
+    /** Expression evaluator wrapper. */
+    private final EvalWrapper eval;
 
     /**
      * Constructor.
      * @param node node of the layout, either in definitions or under a link.
+     * @param eval evaluator wrapper.
      */
-    public ChangeListener(final XsdTreeNode node)
+    public ChangeListener(final XsdTreeNode node, final EvalWrapper eval)
     {
         this.node = node;
-        addListeners(node);
-        this.root = this.node.getRoot();
-        this.root.addListener(this, XsdTreeNodeRoot.NODE_CREATED, ReferenceType.WEAK);
-        this.root.addListener(this, XsdTreeNodeRoot.NODE_REMOVED, ReferenceType.WEAK);
-        addExistingNodes(node);
+        this.eval = eval;
+        this.subscriptions.add(Subscriptions.subtree(node, this::isAcceptedNode, this, NODE_EVENT_TYPES));
+        this.subscriptions.add(Subscriptions.created(node, this::isAcceptedDescendant, (eventNode) -> fireChange()));
+        this.subscriptions.add(Subscriptions.removed(node, this::isAcceptedDescendant, (eventNode) -> fireChange()));
+        this.subscriptions.add(Subscriptions.eval(eval, this));
     }
 
     /**
-     * Adds listeners for all relevant event types to the given node.
-     * @param xsdNode node to listen to.
-     */
-    private void addListeners(final XsdTreeNode xsdNode)
-    {
-        xsdNode.addListener(this, XsdTreeNode.ACTIVATION_CHANGED, ReferenceType.WEAK);
-        xsdNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-        xsdNode.addListener(this, XsdTreeNode.MOVED, ReferenceType.WEAK);
-        xsdNode.addListener(this, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
-        xsdNode.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
-    }
-
-    /**
-     * Remove listeners for all relevant event types to the given node.
-     * @param xsdNode node to no longer listen to.
-     */
-    private void removeListeners(final XsdTreeNode xsdNode)
-    {
-        xsdNode.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
-        xsdNode.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        xsdNode.removeListener(this, XsdTreeNode.MOVED);
-        xsdNode.removeListener(this, XsdTreeNode.OPTION_CHANGED);
-        xsdNode.removeListener(this, XsdTreeNode.VALUE_CHANGED);
-    }
-
-    /**
-     * Adds listeners to nodes that already existed when this listener was created. Nodes created later are registered in
-     * {@link #listen(Event)}.
-     * @param xsdNode node to inspect, including its children.
-     */
-    private void addExistingNodes(final XsdTreeNode xsdNode)
-    {
-        if (xsdNode != this.node && !canBeIgnored(xsdNode))
-        {
-            addListeners(xsdNode);
-            this.elementNodes.add(xsdNode);
-        }
-        if (xsdNode.getChildCount() > 0)
-        {
-            for (XsdTreeNode child : xsdNode.getChildren())
-            {
-                addExistingNodes(child);
-            }
-        }
-    }
-
-    /**
-     * Remove all listeners.
+     * Destroy this listener and remove all listeners.
      */
     public void destroy()
     {
-        removeAsListener(this.node);
-        this.elementNodes.clear();
-        this.root.removeListener(this, XsdTreeNodeRoot.NODE_CREATED);
-        this.root.removeListener(this, XsdTreeNodeRoot.NODE_REMOVED);
+        this.subscriptions.close();
         removeAllListeners();
-    }
-
-    /**
-     * Removes this as listener from all nodes under the node recursively.
-     * @param xsdNode node to remove as listener from, including from child nodes.
-     */
-    private void removeAsListener(final XsdTreeNode xsdNode)
-    {
-        if (!canBeIgnored(xsdNode))
-        {
-            removeListeners(xsdNode);
-        }
-        if (xsdNode.getChildCount() > 0)
-        {
-            for (XsdTreeNode child : xsdNode.getChildren())
-            {
-                removeAsListener(child);
-            }
-        }
     }
 
     @Override
     public void notify(final Event event)
     {
-        if (listen(event))
+        if (!CHANGE_EVENT.equals(event.getType()))
         {
-            fireEvent(CHANGE_EVENT, this.node);
+            fireChange();
         }
     }
 
-    /**
-     * Listen to node.
-     * @param event event
-     * @return whether the event is relevant for this listener
-     */
-    protected boolean listen(final Event event)
+    @Override
+    public void evalChanged()
     {
-        // for all events this listens to, the node is the first object in the content
-        XsdTreeNode xsdNode = (XsdTreeNode) ((Object[]) event.getContent())[0];
-        if (event.getType().equals(XsdTreeNodeRoot.NODE_CREATED))
-        {
-            if (!xsdNode.getPath().contains(this.node) || canBeIgnored(xsdNode))
-            {
-                // not the node of this listener
-                return false;
-            }
-            addListeners(xsdNode);
-            // remember the nodes, as their paths are empty after being removed, hence .contains(this.node) does not work
-            this.elementNodes.add(xsdNode);
-        }
-        else if (event.getType().equals(XsdTreeNodeRoot.NODE_REMOVED))
-        {
-            if (!this.elementNodes.remove(xsdNode))
-            {
-                return false;
-            }
-            removeListeners(xsdNode);
-        }
-        else
-        {
-            return xsdNode == this.node || this.elementNodes.contains(xsdNode);
-        }
-        return true;
+        fireChange();
+    }
+
+    /**
+     * Notify listeners that the data represented by this listener has changed. Subclasses can override this to update their own
+     * state before listeners are notified.
+     */
+    protected void fireChange()
+    {
+        fireEvent(CHANGE_EVENT, this.node);
+    }
+
+    /**
+     * Returns a current valid evaluator.
+     * @return evaluator.
+     */
+    protected Eval getEval()
+    {
+        return this.eval.get();
+    }
+
+    /**
+     * Returns whether a node in the subtree is listened to. The main node is always listened to.
+     * @param xsdNode node to check
+     * @return whether the node is listened to
+     */
+    private boolean isAcceptedNode(final XsdTreeNode xsdNode)
+    {
+        return xsdNode == this.node || !canBeIgnored(xsdNode);
+    }
+
+    /**
+     * Returns whether a created or removed descendant of the main node constitutes a change.
+     * @param xsdNode node to check
+     * @return whether the node constitutes a change
+     */
+    private boolean isAcceptedDescendant(final XsdTreeNode xsdNode)
+    {
+        return xsdNode != this.node && !canBeIgnored(xsdNode);
     }
 
     /**
@@ -184,12 +126,6 @@ public class ChangeListener extends LocalEventProducer implements EventListener,
     protected boolean canBeIgnored(final XsdTreeNode xsdNode)
     {
         return false;
-    }
-
-    @Override
-    public void evalChanged()
-    {
-        fireEvent(CHANGE_EVENT, this.node);
     }
 
     /**

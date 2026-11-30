@@ -71,7 +71,7 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
      */
     public Eval getEval()
     {
-        return this.editor.getEval();
+        return this.editor.getEval().get();
     }
 
     /**

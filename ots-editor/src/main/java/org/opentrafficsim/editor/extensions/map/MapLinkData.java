@@ -424,7 +424,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 {
                     this.roadLayoutNode = selected;
                     this.definedRoadLayoutNode = null;
-                    this.roadLayoutListener = new RoadLayoutListener(selected, this::getEval);
+                    this.roadLayoutListener = new RoadLayoutListener(selected, getEditor().getEval());
                     this.roadLayoutListener.addListener(this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
                 }
                 else
@@ -447,7 +447,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 {
                     this.flattenerListener.destroy();
                 }
-                this.flattenerListener = new FlattenerListener(selected, this::getEval);
+                this.flattenerListener = new FlattenerListener(selected, getEditor().getEval());
             }
             setDirtyLayout();
             return;
@@ -1706,8 +1706,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 MapLinkData.this.flattenerListener.destroy();
             }
             // Bezier (0), Clothoid (1), Arc (0), i.e. last child
-            MapLinkData.this.flattenerListener =
-                    new FlattenerListener(this.shapeNode.getChild(this.shapeNode.getChildCount() - 1), () -> getEval());
+            MapLinkData.this.flattenerListener = new FlattenerListener(
+                    this.shapeNode.getChild(this.shapeNode.getChildCount() - 1), MapLinkData.this.getEditor().getEval());
             MapLinkData.this.flattenerListener.addListener(MapLinkData.this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
             this.shapeNode.getChild(0).addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
         }

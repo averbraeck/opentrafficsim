@@ -6,12 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.function.Supplier;
 
 import org.djunits.value.vdouble.scalar.Length;
-import org.djutils.eval.Eval;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.ChildNodeFinder;
+import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets;
@@ -33,9 +32,9 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
     /**
      * Constructor.
      * @param layoutNode node of the layout, either in definitions or under a link.
-     * @param eval supplier of expression evaluator, either from the main map, or from a map link data.
+     * @param eval evaluator wrapper.
      */
-    public RoadLayoutListener(final XsdTreeNode layoutNode, final Supplier<Eval> eval)
+    public RoadLayoutListener(final XsdTreeNode layoutNode, final EvalWrapper eval)
     {
         super(layoutNode, eval);
     }

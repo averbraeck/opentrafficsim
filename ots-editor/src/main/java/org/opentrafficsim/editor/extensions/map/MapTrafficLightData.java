@@ -32,7 +32,7 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
     {
         super(map, node, editor);
         setLinkNode(getNode().getParent());
-        this.changeListener = new ChangeListener(node); // update on TurnOnRed change to show/hide bulb
+        this.changeListener = new ChangeListener(node, editor.getEval()); // update on TurnOnRed change to show/hide bulb
         this.changeListener.addListener(this, ChangeListener.CHANGE_EVENT);
     }
 

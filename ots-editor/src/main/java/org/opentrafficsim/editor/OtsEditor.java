@@ -217,7 +217,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     private final JComboBox<ScenarioWrapper> scenario;
 
     /** Eval wrapper, which maintains input parameters and notifies all dependent objects on changes. */
-    private final EvalWrapper evalWrapper = new EvalWrapper(this);
+    private final EvalWrapper evalWrapper;
 
     /** Tree table at the top in the right-hand side. */
     private JTreeTable treeTable;
@@ -387,12 +387,12 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         controlsContainer.setPreferredSize(new Dimension(300, 28));
         controlsContainer.add(new JLabel("Scenario: "));
         this.scenario = new AppearanceControlComboBox<>();
+        this.evalWrapper = new EvalWrapper(this, () -> this.scenario.getItemAt(this.scenario.getSelectedIndex()));
         this.scenario.addItem(new ScenarioWrapper(null));
         this.scenario.setMinimumSize(new Dimension(50, 22));
         this.scenario.setMaximumSize(new Dimension(250, 22));
         this.scenario.setPreferredSize(new Dimension(200, 22));
-        this.scenario
-                .addActionListener(new ScenarioActionListener(this, this.visualizationPane, this.scenario, this.evalWrapper));
+        this.scenario.addActionListener(new ScenarioActionListener(this, this.visualizationPane, this.evalWrapper));
         populateControls(controlsContainer);
         rightContainer.add(controlsContainer);
         rightContainer.add(searchWrapper);
@@ -402,7 +402,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         setTreeUI();
 
         // empty tree table
-        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this::ignoreChanges, this::getEval,
+        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this::ignoreChanges, this.evalWrapper,
                 this.searchToggle::isSelected, this.search::getText);
         this.treeTable = new AppearanceControlTreeTable(emptyModel);
         emptyModel.setTreeTable(this.treeTable);
@@ -596,8 +596,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         try
         {
             OtsEditor.this.evalWrapper.setDirty();
-            if (OtsEditor.this.evalWrapper.getEval(OtsEditor.this.scenario.getItemAt(index)) == null)
+            if (OtsEditor.this.evalWrapper.getFresh() == null)
             {
+                dialogs().showInvalidToRunMessage();
                 return;
             }
         }
@@ -1177,7 +1178,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.attributesTableModel.setNode(null);
 
         // tree table
-        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this::ignoreChanges, this::getEval,
+        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this::ignoreChanges, this.evalWrapper,
                 this.searchToggle::isSelected, this.search::getText);
         this.treeTable = new AppearanceControlTreeTable(treeModel);
         treeModel.setTreeTable(this.treeTable);
@@ -1493,8 +1494,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Registers an action that is invoked when the given tab loses focus. The action is invoked before any other
-     * tab change handling, independent of the order in which tabs were added.
+     * Registers an action that is invoked when the given tab loses focus. The action is invoked before any other tab change
+     * handling, independent of the order in which tabs were added.
      * @param tabName name of the tab.
      * @param action action to invoke.
      */
@@ -1504,8 +1505,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Registers an action that is invoked when the given tab is selected. The action is invoked after release actions
-     * for the previous tab and before any other tab change handling.
+     * Registers an action that is invoked when the given tab is selected. The action is invoked after release actions for the
+     * previous tab and before any other tab change handling.
      * @param tabName name of the tab.
      * @param action action to invoke.
      */
@@ -1903,8 +1904,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         try
         {
             String directory = fileDialog.getDirectory();
-            Path path = directory == null || directory.isBlank() ? Path.of(fileName)
-                    : Path.of(directory).resolve(fileName);
+            Path path = directory == null || directory.isBlank() ? Path.of(fileName) : Path.of(directory).resolve(fileName);
             return path.normalize().toAbsolutePath();
         }
         catch (InvalidPathException exception)
@@ -2147,8 +2147,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             Transformer transformer = TransformerFactory.newInstance().newTransformer();
             transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
             transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-            transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount",
-                    Integer.toString(XmlFormatter.INDENT));
+            transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", Integer.toString(XmlFormatter.INDENT));
             transformer.transform(new DOMSource(document), result);
 
             Files.writeString(file.toPath(), XmlFormatter.format(stringWriter.toString()), StandardCharsets.UTF_8);
@@ -2255,27 +2254,13 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Return an evaluator to evaluate expression values. This evaluator uses the input parameters of the currently selected
-     * scenario.
+     * Return a wrapper around an evaluator to evaluate expression values. This evaluator uses the input parameters of the
+     * currently selected scenario.
      * @return evaluator to evaluate expression values.
      */
-    public Eval getEval()
+    public EvalWrapper getEval()
     {
-        try
-        {
-            Eval eval = this.evalWrapper.getEval(OtsEditor.this.scenario.getItemAt(OtsEditor.this.scenario.getSelectedIndex()));
-            return eval == null ? this.evalWrapper.getLastValidEval() : eval;
-        }
-        catch (CircularDependencyException ex)
-        {
-            dialogs().showCircularInputParameters(ex.getMessage());
-            return this.evalWrapper.getLastValidEval();
-        }
-        catch (RuntimeException ex)
-        {
-            // some parameters are not valid
-            return this.evalWrapper.getLastValidEval();
-        }
+        return this.evalWrapper;
     }
 
     /**

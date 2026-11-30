@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.djutils.eval.Eval;
 import org.djutils.event.Event;
@@ -25,14 +26,15 @@ import org.opentrafficsim.xml.bindings.ExpressionAdapter;
 /**
  * Wraps an evaluator for the editor. Any editor component that has content that depends on evaluation, may listen to this
  * object via the editor and be notified of any change. In particular, changes involve changes in the input parameters. This
- * wrapper makes sure that it returns an evaluator based on the current input parameters and selected scenario in the editor.
+ * wrapper makes sure that it returns an evaluator based on the current input parameters and selected scenario in the editor. As
+ * {@link Supplier}, it provides the current valid evaluator; listeners can be notified through {@link EvalListener}.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
  * </p>
  * @author Wouter Schakel
  */
-public class EvalWrapper extends AbstractNodeDecoratorRemove
+public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier<Eval>
 {
 
     /** Mask of full class names where type adapters are to be found, depending on node name for %s. */
@@ -65,22 +67,57 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
     /** Editor. */
     private final OtsEditor editor;
 
+    /** Supplier of the currently selected scenario. */
+    private final Supplier<ScenarioWrapper> scenarioSupplier;
+
     /**
      * Constructor.
      * @param editor editor.
+     * @param scenarioSupplier supplier of the currently selected scenario.
      */
-    public EvalWrapper(final OtsEditor editor)
+    public EvalWrapper(final OtsEditor editor, final Supplier<ScenarioWrapper> scenarioSupplier)
     {
         super(editor, (n) -> true);
         this.editor = editor;
+        this.scenarioSupplier = scenarioSupplier;
+    }
+
+    @Override
+    public Eval get()
+    {
+        try
+        {
+            Eval e = getFresh();
+            return e == null ? lastValidEval() : e;
+        }
+        catch (CircularDependencyException ex)
+        {
+            this.editor.dialogs().showCircularInputParameters(ex.getMessage());
+            return lastValidEval();
+        }
+        catch (RuntimeException ex)
+        {
+            // some parameters are not valid
+            return lastValidEval();
+        }
     }
 
     /**
-     * Returns expression evaluator.
+     * Returns a freshly parsed evaluator for the currently selected scenario. This may be {@code null} if an expression is
+     * invalid, and may throw a {@link CircularDependencyException}.
+     * @return freshly parsed evaluator, or {@code null} if an expression is invalid.
+     */
+    public Eval getFresh()
+    {
+        return parseEval(this.scenarioSupplier.get());
+    }
+
+    /**
+     * Parses an evaluator for the given scenario.
      * @param scenario selected scenario (of type as listed in drop-down menu).
      * @return expression evaluator.
      */
-    public Eval getEval(final ScenarioWrapper scenario)
+    private Eval parseEval(final ScenarioWrapper scenario)
     {
         boolean becomesDirty = this.dirty || !Objects.equals(this.lastScenario, scenario);
         if (becomesDirty)
@@ -103,7 +140,7 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
                     }
                 });
             }
-            catch (CircularDependencyException ex)
+            catch (CircularDependencyException ex) // extends RuntimeException so need to catch it explicitly
             {
                 throw ex;
             }
@@ -113,7 +150,6 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
                 return null;
             }
             this.dirty = false;
-            this.listeners.forEach((listener) -> listener.evalChanged());
         }
         return this.eval;
     }
@@ -122,7 +158,7 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
      * Returns the last evaluator that was valid, i.e. did not have a circular dependency between input parameters.
      * @return last valid evaluator.
      */
-    public Eval getLastValidEval()
+    private Eval lastValidEval()
     {
         if (this.eval == null)
         {
@@ -292,7 +328,14 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
             return;
         }
         this.dirty = true;
-        this.listeners.forEach((listener) -> listener.evalChanged());
+        // listeners may add or remove listeners while being notified, so iterate over a snapshot and skip removed listeners
+        new LinkedHashSet<>(this.listeners).forEach((listener) ->
+        {
+            if (this.listeners.contains(listener))
+            {
+                listener.evalChanged();
+            }
+        });
     }
 
     /**
@@ -336,12 +379,6 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove
 
     /**
      * Interface for listeners that need to know when evaluation results may have changed.
-     * <p>
-     * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved.
-     * <br>
-     * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
-     * </p>
-     * @author Wouter Schakel
      */
     @FunctionalInterface
     public interface EvalListener

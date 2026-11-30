@@ -148,7 +148,7 @@ final class MapLinkEditActions
         newLink.setAttributeValue("NodeEnd", endId);
         newLink.setId(latterLinkId);
 
-        assignSplitChildren(linkNode, newLink, f, len, linkData.getEditor().getEval(), latterLinkId);
+        assignSplitChildren(linkNode, newLink, f, len, linkData.getEditor().getEval().get(), latterLinkId);
 
         if (formerCoordinateNodes > 0)
         {
@@ -357,7 +357,7 @@ final class MapLinkEditActions
         String remainingLinkId = upstream.getId();
 
         mergeCoordinates(upstream, downstreamCoordinates);
-        movePositionedChildren(upstream, downstream, upstreamLength, downstreamLength, remainingLinkId, editor.getEval());
+        movePositionedChildren(upstream, downstream, upstreamLength, downstreamLength, remainingLinkId, editor.getEval().get());
         downstream.remove();
         node.remove();
         return Optional.of(true);

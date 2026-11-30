@@ -1,11 +1,9 @@
 package org.opentrafficsim.editor.extensions.map;
 
-import java.util.function.Supplier;
-
 import org.djunits.value.vdouble.scalar.Angle;
 import org.djunits.value.vdouble.scalar.Length;
-import org.djutils.eval.Eval;
 import org.opentrafficsim.core.geometry.CurveFlattener;
+import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
 
@@ -24,9 +22,9 @@ public class FlattenerListener extends DataListener<CurveFlattener>
     /**
      * Constructor.
      * @param flattenerNode node of the flattener, either at the network or at a link.
-     * @param eval supplier of expression evaluator, either from the main map, or from a map link data.
+     * @param eval evaluator wrapper.
      */
-    public FlattenerListener(final XsdTreeNode flattenerNode, final Supplier<Eval> eval)
+    public FlattenerListener(final XsdTreeNode flattenerNode, final EvalWrapper eval)
     {
         super(flattenerNode, eval);
     }

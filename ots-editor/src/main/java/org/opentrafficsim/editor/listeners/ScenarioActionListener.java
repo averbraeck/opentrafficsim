@@ -3,12 +3,10 @@ package org.opentrafficsim.editor.listeners;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-import javax.swing.JComboBox;
 import javax.swing.JTabbedPane;
 
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.OtsEditor;
-import org.opentrafficsim.editor.ScenarioWrapper;
 import org.opentrafficsim.road.network.factory.xml.CircularDependencyException;
 
 /**
@@ -28,9 +26,6 @@ public class ScenarioActionListener implements ActionListener
     /** Main tabbed pane at the left-hand side. */
     private final JTabbedPane visualizationPane;
 
-    /** Scenario selection. */
-    private final JComboBox<ScenarioWrapper> scenario;
-
     /** Eval wrapper, which maintains input parameters and notifies all dependent objects on changes. */
     private final EvalWrapper evalWrapper;
 
@@ -38,15 +33,12 @@ public class ScenarioActionListener implements ActionListener
      * Constructor.
      * @param editor OTS editor
      * @param visualizationPane main tabbed pane at the left-hand side
-     * @param scenario scenario selection
      * @param evalWrapper eval wrapper, which maintains input parameters and notifies all dependent objects on changes
      */
-    public ScenarioActionListener(final OtsEditor editor, final JTabbedPane visualizationPane,
-            final JComboBox<ScenarioWrapper> scenario, final EvalWrapper evalWrapper)
+    public ScenarioActionListener(final OtsEditor editor, final JTabbedPane visualizationPane, final EvalWrapper evalWrapper)
     {
         this.editor = editor;
         this.visualizationPane = visualizationPane;
-        this.scenario = scenario;
         this.evalWrapper = evalWrapper;
     }
 
@@ -56,7 +48,7 @@ public class ScenarioActionListener implements ActionListener
         try
         {
             this.evalWrapper.setDirty();
-            this.evalWrapper.getEval(this.scenario.getItemAt(this.scenario.getSelectedIndex()));
+            this.evalWrapper.getFresh();
             this.visualizationPane.repaint();
         }
         catch (CircularDependencyException ex)
