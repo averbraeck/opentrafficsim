@@ -49,7 +49,6 @@ import org.opentrafficsim.base.StripeElement;
 import org.opentrafficsim.base.StripeElement.StripeLateralSync;
 import org.opentrafficsim.base.geometry.OtsGeometryUtil;
 import org.opentrafficsim.base.geometry.OtsShape;
-import org.opentrafficsim.base.logger.Logger;
 import org.opentrafficsim.core.geometry.BezierCubic2d;
 import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.core.geometry.PolyLineCurve2d;
@@ -61,6 +60,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeUtil;
 import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.listeners.CoupledNodeRef;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
 import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.road.network.CrossSectionGeometry;
 import org.opentrafficsim.road.network.Lane;
@@ -90,11 +90,14 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     public static final EventType LAYOUT_REBUILT = new EventType("LAYOUTREBUILT", new MetaData("LAYOUT", "Layout is rebuilt.",
             new ObjectDescriptor("LinkData", "Map link data object.", MapLinkData.class)));
 
+    /** Rebindable subscriptions for listeners whose source may change. */
+    private final RebindableSubscriptions rebindableSubscriptions = new RebindableSubscriptions();
+
     /** Event listeners. */
     private final EventListenerMap eventListenerMap = new EventListenerMap();
 
     /** Listener to changes in shape. */
-    private final ShapeListener shapeListener = new ShapeListener();
+    private final ShapeListener shapeListener;
 
     /** String attribute. */
     private String id = "";
@@ -148,9 +151,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
 
     /** Listener to road layout, if locally defined. */
     private RoadLayoutListener roadLayoutListener;
-
-    /** Listener to flattener, if locally defined. */
-    private FlattenerListener flattenerListener;
 
     /** Set of drawable cross-section elements. */
     private Set<Renderable2d<?>> crossSectionElements = new LinkedHashSet<>();
@@ -208,7 +208,13 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     public MapLinkData(final EditorMap map, final XsdTreeNode linkNode, final OtsEditor editor)
     {
         super(map, linkNode, editor);
-        // linkNode.getRoot().addListener(this, XsdTreeNodeRoot.NODE_CREATED, ReferenceType.WEAK);
+        addSubscription(Subscriptions.on(map, EditorMap.ROADLAYOUT_AVAILABILITY_CHANGED, this));
+        addSubscription(Subscriptions.on(map, EditorMap.NETWORK_FLATTENER_AVAILABILITY_CHANGED, this));
+        addSubscription(this.rebindableSubscriptions);
+        this.rebindableSubscriptions.addRebindable(
+                RebindableSubscriptions.rebindable(() -> this.definedRoadLayoutNode, this, XsdTreeNode.VALUE_CHANGED));
+        this.rebindableSubscriptions.addRebindable(
+                RebindableSubscriptions.rebindable(this::getActiveRoadLayoutListener, this, ChangeListener.CHANGE_EVENT));
         addSubscription(Subscriptions.created(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
                 this::addCoordinate));
         addSubscription(Subscriptions.removed(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
@@ -216,7 +222,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         addSubscription(Subscriptions.created(getNode(),
                 (n) -> XsdPaths.LANE_OVERRIDE.equals(n.getPathString()) || XsdPaths.STRIPE_OVERRIDE.equals(n.getPathString()),
                 (n) -> addSubscription(Subscriptions.subtree(n, (e) -> update(), Subscriptions.NODE_EVENT_TYPES))));
-        linkNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
+        addSubscription(Subscriptions.node(linkNode, this, XsdTreeNode.ATTRIBUTE_CHANGED));
         this.nodeStart.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
         this.nodeEnd.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
         this.centroid.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
@@ -230,13 +236,11 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Id", null}));
                 setDirtyAndCheckValidity();
             });
+            this.shapeListener = null;
             return;
         }
-        if (linkNode.getChildCount() > 0 && EditorMap.LINK_SHAPES.contains(linkNode.getChild(0).getNodeName()))
-        {
-            linkNode.getChild(0).addListener(this.shapeListener, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
-            this.shapeListener.shapeNode = linkNode.getChild(0);
-        }
+
+        this.shapeListener = new ShapeListener(linkNode);
 
         // as RoadLayout is the default, a setOption() never triggers this (for Defined this is not required)
         laterIfNotDestroyed(() ->
@@ -255,33 +259,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             }
             setDirtyAndCheckValidity();
         });
-
-        // for when node is duplicated, set data immediately if (getNode().isActive())
-        if (getNode().isActive())
-        {
-            laterIfNotDestroyed(() ->
-            {
-                if (linkNode.getChildCount() < 1)
-                {
-                    return; // children not (yet) available, e.g. during replay/undo-redo
-                }
-                // this is for 1) when delete is undone, as some children are recovered later, including the shape node, and 2)
-                // when the start or end node are later in a loaded xml
-                XsdTreeNode shape = linkNode.getChild(0);
-                this.shapeListener.shapeNode = shape;
-                shape.removeListener(this.shapeListener, XsdTreeNode.OPTION_CHANGED);
-                shape.addListener(this.shapeListener, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
-
-                notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Id", null}));
-                notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "OffsetStart", null}));
-                notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "OffsetEnd", null}));
-                // Use the shape node itself as previous so listeners treat this as a real selection/state sync (not a no-op).
-                this.shapeListener
-                        .notify(new Event(XsdTreeNode.OPTION_CHANGED, new Object[] {shape, shape, shape.getOption()}));
-
-                setDirtyAndCheckValidity();
-            });
-        }
     }
 
     /**
@@ -317,13 +294,11 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         }
         if (this.definedRoadLayoutNode != null)
         {
-            this.definedRoadLayoutNode.removeListener(this, XsdTreeNode.VALUE_CHANGED);
             this.definedRoadLayoutNode = null;
         }
-        if (this.flattenerListener != null)
+        if (this.shapeListener != null)
         {
-            this.flattenerListener.destroy();
-            this.flattenerListener = null;
+            this.shapeListener.destroy();
         }
         if (this.priorityAnimation != null)
         {
@@ -401,6 +376,17 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     @Override
     public void notify(final Event event)
     {
+        if (event.getType().equals(EditorMap.ROADLAYOUT_AVAILABILITY_CHANGED))
+        {
+            onRoadLayoutListenerChanged((XsdTreeNode) event.getContent());
+            return;
+        }
+        if (event.getType().equals(EditorMap.NETWORK_FLATTENER_AVAILABILITY_CHANGED))
+        {
+            onNetworkFlattenerListenerChanged();
+            return;
+        }
+
         if (event.getType().equals(XsdTreeNode.OPTION_CHANGED))
         {
             Object[] content = (Object[]) event.getContent();
@@ -412,43 +398,21 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 if (this.roadLayoutListener != null)
                 {
                     this.roadLayoutListener.destroy();
-                }
-                else if (this.roadLayoutNode != null)
-                {
-                    getMap().getRoadLayoutListener(this.roadLayoutNode).removeListener(this, ChangeListener.CHANGE_EVENT);
-                }
-                if (this.definedRoadLayoutNode != null)
-                {
-                    this.definedRoadLayoutNode.removeListener(this, XsdTreeNode.VALUE_CHANGED);
+                    this.roadLayoutListener = null;
                 }
                 if (selected.getNodeName().equals("RoadLayout"))
                 {
+                    this.roadLayoutListener = new RoadLayoutListener(selected, getEval());
                     this.roadLayoutNode = selected;
                     this.definedRoadLayoutNode = null;
-                    this.roadLayoutListener = new RoadLayoutListener(selected, getEval());
-                    this.roadLayoutListener.addListener(this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
                 }
                 else
                 {
                     this.definedRoadLayoutNode = selected.getChild(0);
-                    this.definedRoadLayoutNode.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
                     this.roadLayoutNode = this.definedRoadLayoutNode.getCoupledNodeValue().orElse(null);
-                    if (this.roadLayoutNode != null)
-                    {
-                        getMap().getRoadLayoutListener(this.roadLayoutNode).addListener(this, ChangeListener.CHANGE_EVENT,
-                                ReferenceType.WEAK);
-                    }
                     this.roadLayoutListener = null;
                 }
-            }
-            else
-            {
-                // flattener
-                if (this.flattenerListener != null)
-                {
-                    this.flattenerListener.destroy();
-                }
-                this.flattenerListener = new FlattenerListener(selected, getEval());
+                this.rebindableSubscriptions.rebind();
             }
             setDirtyLayout();
             return;
@@ -456,17 +420,13 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         else if (event.getType().equals(XsdTreeNode.VALUE_CHANGED))
         {
             // defined road layout value changed
-            if (this.roadLayoutNode != null)
+            if (this.definedRoadLayoutNode != null && this.definedRoadLayoutNode.equals(((Object[]) event.getContent())[0]))
             {
-                getMap().getRoadLayoutListener(this.roadLayoutNode).removeListener(this, ChangeListener.CHANGE_EVENT);
+                this.roadLayoutNode = this.definedRoadLayoutNode.getCoupledNodeValue().orElse(null);
+                this.roadLayoutListener = null;
+                this.rebindableSubscriptions.rebind();
+                setDirtyLayout();
             }
-            this.roadLayoutNode = this.definedRoadLayoutNode.getCoupledNodeValue().orElse(null);
-            if (this.roadLayoutNode != null)
-            {
-                getMap().getRoadLayoutListener(this.roadLayoutNode).addListener(this, ChangeListener.CHANGE_EVENT,
-                        ReferenceType.WEAK);
-            }
-            setDirtyLayout();
             return;
         }
         else if (event.getType().equals(ChangeListener.CHANGE_EVENT))
@@ -483,11 +443,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 {
                     setDirtyLayout();
                 }
-            }
-            else
-            {
-                // change in flattener
-                setDirtyAndCheckValidity();
             }
             return;
         }
@@ -739,7 +694,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void setGeometry()
     {
-        this.flattenedDesignLine = this.designLine.toPolyLine(getFlattener());
+        this.flattenedDesignLine = this.designLine.toPolyLine(this.shapeListener.getFlattener());
         DirectedPoint2d point = this.flattenedDesignLine.getLocationFractionExtended(0.5);
         this.location = new DirectedPoint2d(point.x, point.y, point.dirZ);
         this.absoluteContour =
@@ -750,20 +705,66 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     }
 
     /**
-     * Returns the flattener to use, which is either a flattener defined at link level, or at network level.
-     * @return Flattener, flattener to use.
+     * Returns the road layout listener to listen to, which is the listener owned by this link if the road layout is locally
+     * defined, or the listener of the map level road layout in use. The subscription to the map level listener is rebound
+     * whenever the road layout in use changes, for example when a defined road layout is created or when its value changes.
+     * @return road layout listener, or {@code null} if the road layout is not available (yet)
      */
-    private CurveFlattener getFlattener()
+    private RoadLayoutListener getActiveRoadLayoutListener()
     {
-        if (this.flattenerListener != null)
+        if (this.roadLayoutListener != null)
         {
-            CurveFlattener flattener = this.flattenerListener.getData();
-            if (flattener != null)
+            return this.roadLayoutListener;
+        }
+        if (this.roadLayoutNode == null)
+        {
+            return null;
+        }
+        return getMap().getRoadLayoutListener(this.roadLayoutNode);
+    }
+
+    /**
+     * Rebinds road-layout subscriptions when availability of a defined layout listener changed in the map.
+     * @param node defined road-layout node whose listener availability changed
+     */
+    void onRoadLayoutListenerChanged(final XsdTreeNode node)
+    {
+        if (this.roadLayoutListener == null && this.roadLayoutNode != null && this.roadLayoutNode.equals(node))
+        {
+            this.rebindableSubscriptions.rebind();
+            setDirtyLayout();
+        }
+    }
+
+    /**
+     * Rebinds network-level flattener subscriptions when map-level flattener listener availability changed.
+     */
+    void onNetworkFlattenerListenerChanged()
+    {
+        if (this.shapeListener != null)
+        {
+            this.shapeListener.onNetworkFlattenerListenerChanged();
+        }
+    }
+
+    /**
+     * Closes the given subscription, if any, ignoring any exception that closing may throw. Subscriptions are closed during
+     * destruction of the link data, so failures while closing are ignored.
+     * @param subscription subscription to close, may be {@code null}
+     */
+    private void closeSubscription(final AutoCloseable subscription)
+    {
+        if (subscription != null)
+        {
+            try
             {
-                return flattener; // otherwise not valid, return network level flattener
+                subscription.close();
+            }
+            catch (final Exception exception)
+            {
+                // ignore exceptions while closing the subscription during destruction
             }
         }
-        return getMap().getNetworkFlattener();
     }
 
     /**
@@ -786,8 +787,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         Map<XsdTreeNode, CseData> cseDataMap = null;
         if (this.roadLayoutNode != null)
         {
-            RoadLayoutListener listener = this.roadLayoutListener != null ? this.roadLayoutListener
-                    : getMap().getRoadLayoutListener(this.roadLayoutNode);
+            RoadLayoutListener listener = getActiveRoadLayoutListener();
             if (listener == null)
             {
                 // layout is not available (yet);
@@ -839,7 +839,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                     ContinuousPiecewiseLinearFunction widthFunc =
                             ContinuousPiecewiseLinearFunction.of(0.0, cseData.widthStart.si, 1.0, cseData.widthEnd.si);
                     CrossSectionGeometry geometry =
-                            CrossSectionGeometry.of(this.designLine, getFlattener(), offsetFunc, widthFunc);
+                            CrossSectionGeometry.of(this.designLine, this.shapeListener.getFlattener(), offsetFunc, widthFunc);
                     if (node.getNodeName().equals("Lane"))
                     {
                         MapLaneData mapLaneData = new MapLaneData(node.getId(), getNode(), geometry, this);
@@ -932,7 +932,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             width = width.plus(element.width());
         }
         ContinuousPiecewiseLinearFunction widthFunc = ContinuousPiecewiseLinearFunction.of(0.0, width.si, 1.0, width.si);
-        CrossSectionGeometry geometry = CrossSectionGeometry.of(this.designLine, getFlattener(), offsetFunc, widthFunc);
+        CrossSectionGeometry geometry =
+                CrossSectionGeometry.of(this.designLine, this.shapeListener.getFlattener(), offsetFunc, widthFunc);
         middleOffset.addStartOffset(geometry.offset().get(0.0));
         middleOffset.addEndOffset(geometry.offset().get(1.0));
         MapStripeData data = new MapStripeData(dashOffset, getNode(), geometry, elements, lateralSync, this.flattenedDesignLine,
@@ -970,7 +971,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 executeForAttribute((v) -> this.offsetStart = v, node, "OffsetStart", lengthAdapter);
                 executeForAttribute((v) -> this.offsetEnd = v, node, "OffsetEnd", lengthAdapter);
             }
-            this.shapeListener.updateShape();
+            if (this.shapeListener != null)
+            {
+                this.shapeListener.updateShape();
+            }
             setDirtyAndCheckValidity();
         }
     }
@@ -1409,6 +1413,21 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         /** Node of the shape. */
         private XsdTreeNode shapeNode;
 
+        /** Choice node that selects the active shape. */
+        private final XsdTreeNode shapeChoiceNode;
+
+        /** Subscription to option changes on the shape choice node. */
+        private final AutoCloseable shapeChoiceSubscription;
+
+        /** Current subscription to shape node. */
+        private AutoCloseable shapeSubscription;
+
+        /** Listener to flattener, if locally defined. */
+        private FlattenerListener localFattenerListener;
+
+        /** Rebindable subscriptions for local/network flattener dependencies. */
+        private final RebindableSubscriptions flattenerSubscriptions = new RebindableSubscriptions();
+
         /** Bezier shape. */
         private Double shape;
 
@@ -1444,156 +1463,155 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             }
         });
 
+        /**
+         * Constructor.
+         * @param linkNode link node
+         */
+        ShapeListener(final XsdTreeNode linkNode)
+        {
+            this.shapeChoiceNode = linkNode.getChild(0);
+            this.shapeChoiceSubscription = Subscriptions.node(this.shapeChoiceNode, this, XsdTreeNode.OPTION_CHANGED);
+            this.shapeNode = this.shapeChoiceNode.getOption() == null ? this.shapeChoiceNode : this.shapeChoiceNode.getOption();
+            this.shapeSubscription =
+                    Subscriptions.subtree(this.shapeNode, (e) -> updateShape(), Subscriptions.NODE_EVENT_TYPES);
+            this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(() -> this.localFattenerListener,
+                    (event) -> setDirtyAndCheckValidity(), ChangeListener.CHANGE_EVENT));
+            this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(this::networkFlattenerSource,
+                    (event) -> setDirtyAndCheckValidity(), ChangeListener.CHANGE_EVENT));
+            updateLocalFlattenerListener();
+            laterIfNotDestroyed(() -> updateShape());
+        }
+
         @Override
         public void notify(final Event event)
         {
             if (event.getType().equals(XsdTreeNode.OPTION_CHANGED))
             {
+                XsdTreeNode source = (XsdTreeNode) ((Object[]) event.getContent())[0];
                 XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[1];
-                if (node.getParent().equals(this.shapeNode))
+                if (isShapeSelectionChange(source, node))
                 {
-                    // clothoid option changed
-                    for (XsdTreeNode option : node.getChildren())
-                    {
-                        option.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
-                    }
-                    // later as values may not be loaded yet during loading
-                    laterIfNotDestroyed(() -> updateShape());
-                }
-                else if (!this.shapeNode.getNodeName().equals("xsd:choice"))
-                {
-                    // shape node changed
-                    if (this.shapeNode != null)
-                    {
-                        if (this.shapeNode.getChildCount() > 0)
-                        {
-                            this.shapeNode.getChild(0).removeListener(this, XsdTreeNode.OPTION_CHANGED);
-                        }
-                        this.shapeNode.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                    }
+                    // Shape selection changed.
+                    closeSubscription(this.shapeSubscription);
                     this.shapeNode = node;
-                    this.shapeNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                    if (this.shapeNode.getNodeName().equals(PolyLine.class.getSimpleName()))
-                    {
-                        for (XsdTreeNode option : this.shapeNode.getChildren())
-                        {
-                            option.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
-                            option.addListener(this, XsdTreeNode.MOVED, ReferenceType.WEAK);
-                        }
-                    }
-                    else if (this.shapeNode.getNodeName().equals(Clothoid.class.getSimpleName()))
-                    {
-                        // later as flattener may not be loaded yet during loading
-                        laterIfNotDestroyed(() ->
-                        {
-                            if (!this.shapeNode.isActive() || this.shapeNode.getChildCount() < 1)
-                            {
-                                Logger.ots().info("Not listening to Clothoid choice");
-                                return;
-                            }
-                            this.shapeNode.getChild(0).addListener(this, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
-                            for (XsdTreeNode option : this.shapeNode.getChild(0).getChildren())
-                            {
-                                option.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
-                            }
-                        });
-                    }
-                    if (this.shapeNode.getNodeName().equals(Clothoid.class.getSimpleName())
-                            || this.shapeNode.getNodeName().equals(Arc.class.getSimpleName())
-                            || this.shapeNode.getNodeName().equals(Bezier.class.getSimpleName()))
-                    {
-                        // later as flattener may not be loaded yet during loading
-                        laterIfNotDestroyed(() -> setFlattenerListener());
-                    }
-                    // later as values/coordinates may not be loaded yet during loading
+                    this.shapeSubscription = Subscriptions.subtree(node, (e) -> updateShape(), Subscriptions.NODE_EVENT_TYPES);
+                    updateLocalFlattenerListener();
                     laterIfNotDestroyed(() -> updateShape());
                 }
-                setDirtyAndCheckValidity();
-            }
-            else if (event.getType().equals(XsdTreeNode.ATTRIBUTE_CHANGED))
-            {
-                setAttribute((String) ((Object[]) event.getContent())[1]);
-                setDirtyAndCheckValidity();
-            }
-            else if (event.getType().equals(XsdTreeNode.VALUE_CHANGED))
-            {
-                // clothoid option specification or polyline coordinate
-                Object[] content = (Object[]) event.getContent();
-                XsdTreeNode node = (XsdTreeNode) content[0];
-                try
+                else if (node.getParent().equals(this.shapeNode))
                 {
-                    switch (node.getNodeName())
-                    {
-                        case "Coordinate":
-                            this.coordinates.put(node,
-                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Point2d.class));
-                            break;
-                        case "StartCurvature":
-                            this.startCurvature =
-                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), LinearDensity.class);
-                            break;
-                        case "EndCurvature":
-                            this.endCurvature =
-                                    Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), LinearDensity.class);
-                            break;
-                        case "Length":
-                            this.length = Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Length.class);
-                            break;
-                        case "A":
-                            this.a = Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Length.class);
-                            break;
-                        default:
-                            Logger.ots().warn(node.getNodeName()
-                                    + " is unknown node name of which the value is assumed to affect link center line.");
-                    }
+                    // clothoid option changed; subtree subscription already observes option values
+                    laterIfNotDestroyed(() -> updateShape());
                 }
-                catch (Exception ex)
-                {
-                    // leave line as is, new value is not a valid value
-                    return;
-                }
-                setDirtyAndCheckValidity();
-            }
-            else if (event.getType().equals(XsdTreeNode.MOVED))
-            {
-                // order of coordinates changed
-                updateShape();
                 setDirtyAndCheckValidity();
             }
             else if (event.getType().equals(XsdTreeNode.ACTIVATION_CHANGED))
             {
                 // flattener node
-                boolean activated = (boolean) ((Object[]) event.getContent())[1];
-                if (activated)
+                updateLocalFlattenerListener();
+            }
+        }
+
+        /**
+         * Returns whether an option-changed event indicates that the active link shape changed.
+         * @param source event source node
+         * @param selected selected option node
+         * @return whether the active link shape changed
+         */
+        private boolean isShapeSelectionChange(final XsdTreeNode source, final XsdTreeNode selected)
+        {
+            if (selected == null || selected.equals(this.shapeNode))
+            {
+                return false;
+            }
+            if (source.equals(this.shapeChoiceNode))
+            {
+                return true;
+            }
+            return EditorMap.LINK_SHAPES.contains(selected.getNodeName());
+        }
+
+        /**
+         * Returns the flattener to use, which is either a flattener defined at link level, or at network level. When the link
+         * does not define a flattener itself, the network level flattener of the editor map is referred to, and changes to that
+         * flattener are listened to.
+         * @return Flattener, flattener to use.
+         */
+        private CurveFlattener getFlattener()
+        {
+            if (this.localFattenerListener != null)
+            {
+                CurveFlattener flattener = this.localFattenerListener.getData();
+                if (flattener != null)
                 {
-                    setFlattenerListener();
+                    return flattener; // otherwise not valid, return network level flattener
                 }
-                else
-                {
-                    if (MapLinkData.this.flattenerListener != null)
-                    {
-                        MapLinkData.this.flattenerListener.destroy();
-                    }
-                    MapLinkData.this.flattenerListener = null;
-                }
+            }
+            return getMap().getNetworkFlattener();
+        }
+
+        /**
+         * Updates listener to the local flattener.
+         */
+        private void updateLocalFlattenerListener()
+        {
+            if (this.localFattenerListener != null)
+            {
+                this.localFattenerListener.destroy();
+                this.localFattenerListener = null;
+            }
+            if (this.shapeNode.getNodeName().equals(Clothoid.class.getSimpleName())
+                    || this.shapeNode.getNodeName().equals(Arc.class.getSimpleName())
+                    || this.shapeNode.getNodeName().equals(Bezier.class.getSimpleName()))
+            {
+                this.localFattenerListener = new FlattenerListener(this.shapeNode.getFirstChild("Flattener"), getEval());
+            }
+            this.flattenerSubscriptions.rebind();
+            setDirtyAndCheckValidity();
+        }
+
+        /**
+         * Returns the network-level flattener listener only when no local flattener is defined.
+         * @return network-level flattener listener, or {@code null} when local flattener is active
+         */
+        private FlattenerListener networkFlattenerSource()
+        {
+            return this.localFattenerListener == null || this.localFattenerListener.getData() == null
+                    ? getMap().getNetworkFlattenerListener() : null;
+        }
+
+        /**
+         * Rebinds network-level flattener subscription after map-level listener availability changed.
+         */
+        private void onNetworkFlattenerListenerChanged()
+        {
+            this.flattenerSubscriptions.rebind();
+            if (this.localFattenerListener == null || this.localFattenerListener.getData() == null)
+            {
                 setDirtyAndCheckValidity();
             }
         }
 
         /**
-         * Sets the flattener listener in the link.
+         * Destroy shape listener.
          */
-        private void setFlattenerListener()
+        public void destroy()
         {
-            if (MapLinkData.this.flattenerListener != null)
+            closeSubscription(this.shapeChoiceSubscription);
+            closeSubscription(this.shapeSubscription);
+            this.shapeSubscription = null;
+            for (XsdTreeNode coordinateNode : new ArrayList<>(this.coordinates.keySet()))
             {
-                MapLinkData.this.flattenerListener.destroy();
+                coordinateNode.removeListener(this, XsdTreeNode.VALUE_CHANGED);
+                coordinateNode.removeListener(this, XsdTreeNode.MOVED);
             }
-            // Bezier (0), Clothoid (1), Arc (0), i.e. last child
-            MapLinkData.this.flattenerListener = new FlattenerListener(
-                    this.shapeNode.getChild(this.shapeNode.getChildCount() - 1), MapLinkData.this.getEval());
-            MapLinkData.this.flattenerListener.addListener(MapLinkData.this, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
-            this.shapeNode.getChild(0).addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
+            this.coordinates.clear();
+            if (this.localFattenerListener != null)
+            {
+                this.localFattenerListener.destroy();
+                this.localFattenerListener = null;
+            }
+            this.flattenerSubscriptions.close();
         }
 
         /**
@@ -1641,7 +1659,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                     setAttribute("Shape");
                     setAttribute("Weighted");
                     setDirtyAndCheckValidity();
-                    setFlattenerListener();
                     break;
                 case "Clothoid":
                     if (this.shapeNode.getChildCount() > 0 && this.shapeNode.getChild(0).getChildCount() > 0)
@@ -1682,13 +1699,11 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                         }
                     }
                     setDirtyAndCheckValidity();
-                    setFlattenerListener();
                     break;
                 case "Arc":
                     setAttribute("Radius");
                     setAttribute("Direction");
                     setDirtyAndCheckValidity();
-                    setFlattenerListener();
                     break;
                 case "xsd:choice":
                     // inactive node, will be invalid

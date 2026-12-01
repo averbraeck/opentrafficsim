@@ -122,7 +122,19 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
      */
     public void destroy()
     {
-        this.subscriptions.close();
+        try
+        {
+            this.subscriptions.close();
+        }
+        catch (RuntimeException exception)
+        {
+            // Keep teardown progressing; subclasses still need to release their own listeners/resources.
+        }
+        finally
+        {
+            // Drop listeners that others may have registered on this data, even when subscription close failed.
+            removeAllListeners();
+        }
     }
 
     /**

@@ -28,6 +28,9 @@ public final class XsdPaths
     /** Network path. */
     public static final String NETWORK = "Ots.Network";
 
+    /** Network flattener. */
+    public static final String NETWORK_FLATTENER = NETWORK + ".Flattener";
+
     /** Centroid path. */
     public static final String CENTROID = NETWORK + ".Centroid";
 

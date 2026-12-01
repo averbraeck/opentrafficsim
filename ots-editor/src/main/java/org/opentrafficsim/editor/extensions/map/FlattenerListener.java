@@ -34,7 +34,7 @@ public class FlattenerListener extends DataListener<CurveFlattener>
     {
         try
         {
-            if (!getNode().isValid())
+            if (!getNode().isValid() || !getNode().isActive())
             {
                 return null;
             }

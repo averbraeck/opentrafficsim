@@ -51,8 +51,8 @@ public class ChangeListener extends LocalEventProducer implements EventListener,
         this.node = node;
         this.eval = eval;
         this.subscriptions.add(Subscriptions.subtree(node, this::isAcceptedNode, this, NODE_EVENT_TYPES));
-        this.subscriptions.add(Subscriptions.created(node, this::isAcceptedDescendant, (eventNode) -> fireChange()));
-        this.subscriptions.add(Subscriptions.removed(node, this::isAcceptedDescendant, (eventNode) -> fireChange()));
+        this.subscriptions.add(Subscriptions.created(node, this::isAcceptedNode, (eventNode) -> fireChange()));
+        this.subscriptions.add(Subscriptions.removed(node, this::isAcceptedNode, (eventNode) -> fireChange()));
         this.subscriptions.add(Subscriptions.eval(eval, this));
     }
 
@@ -99,23 +99,14 @@ public class ChangeListener extends LocalEventProducer implements EventListener,
     }
 
     /**
-     * Returns whether a node in the subtree is listened to. The main node is always listened to.
+     * Returns whether a created or removed node in the scope of the main node constitutes a change. The main node itself is
+     * included, so that also changes to the main node itself are observed.
      * @param xsdNode node to check
-     * @return whether the node is listened to
+     * @return whether the node constitutes a change
      */
     private boolean isAcceptedNode(final XsdTreeNode xsdNode)
     {
         return xsdNode == this.node || !canBeIgnored(xsdNode);
-    }
-
-    /**
-     * Returns whether a created or removed descendant of the main node constitutes a change.
-     * @param xsdNode node to check
-     * @return whether the node constitutes a change
-     */
-    private boolean isAcceptedDescendant(final XsdTreeNode xsdNode)
-    {
-        return xsdNode != this.node && !canBeIgnored(xsdNode);
     }
 
     /**

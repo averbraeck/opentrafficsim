@@ -50,8 +50,13 @@ import org.djutils.draw.bounds.Bounds2d;
 import org.djutils.draw.point.Point2d;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
+import org.djutils.event.EventListenerMap;
+import org.djutils.event.EventProducer;
+import org.djutils.event.EventType;
 import org.djutils.event.LocalEventProducer;
 import org.djutils.event.reference.ReferenceType;
+import org.djutils.metadata.MetaData;
+import org.djutils.metadata.ObjectDescriptor;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.animation.network.LinkAnimation;
 import org.opentrafficsim.animation.network.LinkAnimation.LinkData;
@@ -101,11 +106,22 @@ import nl.tudelft.simulation.naming.context.JvmContext;
  * </p>
  * @author Wouter Schakel
  */
-public final class EditorMap extends JPanel implements EventListener
+public final class EditorMap extends JPanel implements EventListener, EventProducer
 {
 
     /** Serialization version UID. */
     private static final long serialVersionUID = 20231010L;
+
+    /** Event fired when availability of a defined road-layout listener changed. */
+    static final EventType ROADLAYOUT_AVAILABILITY_CHANGED = new EventType("ROADLAYOUT_AVAILABILITY_CHANGED",
+            new MetaData("Road-layout listener availability changed",
+                    "A defined road-layout listener became available or unavailable.",
+                    new ObjectDescriptor("node", "Defined road-layout node.", XsdTreeNode.class)));
+
+    /** Event fired when availability of the network-level flattener listener changed. */
+    static final EventType NETWORK_FLATTENER_AVAILABILITY_CHANGED = new EventType("NETWORK_FLATTENER_AVAILABILITY_CHANGED",
+            new MetaData("Network flattener listener availability changed",
+                    "The network-level flattener listener became available or unavailable."));
 
     /** Name of the map tab in the editor. */
     public static final String MAP_TAB = "Map";
@@ -120,6 +136,9 @@ public final class EditorMap extends JPanel implements EventListener
 
     /** Link shapes. */
     public static final List<String> LINK_SHAPES = List.of("Straight", "Bezier", "Clothoid", "Arc", "PolyLine");
+
+    /** Event map. */
+    private final EventListenerMap eventMap = new EventListenerMap();
 
     /** Context provider. */
     private final Contextualized contextualized;
@@ -177,6 +196,9 @@ public final class EditorMap extends JPanel implements EventListener
 
     /** Weak references to all created link data's. */
     private final WeakHashMap<MapLinkData, Object> links = new WeakHashMap<>();
+
+    /** Type nodes for which listeners are currently registered. */
+    private final Set<XsdTreeNode> listenedTypeNodes = new LinkedHashSet<>();
 
     /** Listeners to road layouts. */
     private final LinkedHashMap<XsdTreeNode, RoadLayoutListener> roadLayoutListeners = new LinkedHashMap<>();
@@ -775,6 +797,15 @@ public final class EditorMap extends JPanel implements EventListener
      */
     private void newFileEvent(final Event event)
     {
+        if (this.root != null)
+        {
+            this.root.removeListener(this, XsdTreeNodeRoot.NODE_CREATED);
+            this.root.removeListener(this, XsdTreeNodeRoot.NODE_REMOVED);
+        }
+        for (XsdTreeNode node : new LinkedHashSet<>(this.listenedTypeNodes))
+        {
+            unregisterTypeNodeListeners(node);
+        }
         this.definedRoadLayouts.keySet().forEach((node) ->
         {
             node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
@@ -799,10 +830,10 @@ public final class EditorMap extends JPanel implements EventListener
         this.links.clear();
         for (Renderable2d<?> animation : this.animations.values())
         {
-            animation.destroy(this.contextualized);
             removeAnimation(animation);
         }
         this.animations.clear();
+        this.synStripes.clear();
         for (RoadLayoutListener roadLayoutListener : this.roadLayoutListeners.values())
         {
             roadLayoutListener.destroy();
@@ -818,6 +849,7 @@ public final class EditorMap extends JPanel implements EventListener
         this.root = (XsdTreeNodeRoot) event.getContent();
         this.root.addListener(this, XsdTreeNodeRoot.NODE_CREATED);
         this.root.addListener(this, XsdTreeNodeRoot.NODE_REMOVED);
+        initializeNetworkFlattenerListener();
         SwingUtilities.invokeLater(() -> safeZoomAll());
     }
 
@@ -837,8 +869,7 @@ public final class EditorMap extends JPanel implements EventListener
         }
         if (isType(node))
         {
-            node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
-            node.addListener(this, XsdTreeNode.OPTION_CHANGED);
+            registerTypeNodeListeners(node);
             if (node.isActive())
             {
                 add(node);
@@ -848,9 +879,10 @@ public final class EditorMap extends JPanel implements EventListener
         {
             addRoadLayout(node);
         }
-        else if (node.getPathString().equals(XsdPaths.NETWORK + ".Flattener"))
+        else if (XsdPaths.NETWORK_FLATTENER.equals(node.getPathString()))
         {
-            setNetworkFlattener(node);
+            initializeNetworkFlattenerListener();
+            notifyNetworkFlattenerListenerChanged();
         }
         // When a node is restored, child nodes may also be restored later.
         SwingUtilities.invokeLater(() ->
@@ -867,13 +899,14 @@ public final class EditorMap extends JPanel implements EventListener
     {
         Object[] content = (Object[]) event.getContent();
         XsdTreeNode node = (XsdTreeNode) content[0];
+        unregisterTypeNodeListeners(node);
         if (isDefinedItem(node) || this.definedRoadLayouts.containsKey(node) || this.definedLinkTypes.containsKey(node))
         {
             node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
             node.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
             removeDefinedItem(node);
         }
-        if (this.datas.containsKey(node)) // node.isType does not work as parent is gone, i.e. type is just "Node"
+        else if (this.datas.containsKey(node)) // node.isType does not work as parent is gone, i.e. type is just "Node"
         {
             remove(node); // updates animation panel
         }
@@ -881,9 +914,14 @@ public final class EditorMap extends JPanel implements EventListener
         {
             removeRoadLayout(node);
         }
-        else if (node.getPathString().equals(XsdPaths.NETWORK + ".Flattener"))
+        else if (XsdPaths.NETWORK_FLATTENER.equals(node.getPathString()))
         {
-            removeNetworkFlattener();
+            if (this.networkFlattenerListener != null)
+            {
+                this.networkFlattenerListener.destroy();
+                this.networkFlattenerListener = null;
+            }
+            notifyNetworkFlattenerListenerChanged();
         }
         this.updater.update();
     }
@@ -922,16 +960,13 @@ public final class EditorMap extends JPanel implements EventListener
                 removeRoadLayout(node);
             }
         }
-        else if (node.getPathString().equals(XsdPaths.NETWORK + ".Flattener"))
+        else if (XsdPaths.NETWORK_FLATTENER.equals(node.getPathString()))
         {
             if ((boolean) content[1])
             {
-                setNetworkFlattener(node);
+                initializeNetworkFlattenerListener();
             }
-            else
-            {
-                removeNetworkFlattener();
-            }
+            notifyNetworkFlattenerListenerChanged();
         }
         this.updater.update();
     }
@@ -1249,10 +1284,6 @@ public final class EditorMap extends JPanel implements EventListener
         {
             MapLinkData linkData = new MapLinkData(this, node, this.editor);
             data = linkData;
-            if (this.networkFlattenerListener != null && !linkData.isConnector())
-            {
-                this.networkFlattenerListener.addListener(linkData, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
-            }
             this.links.put(linkData, null);
             // SwingUtilities.invokeLater(() ->
             // {
@@ -1295,6 +1326,7 @@ public final class EditorMap extends JPanel implements EventListener
      */
     private void remove(final XsdTreeNode node)
     {
+        unregisterTypeNodeListeners(node);
         if (node.getPathString().equals(XsdPaths.LINK) || node.getPathString().equals(XsdPaths.CONNECTOR))
         {
             Iterator<MapLinkData> it = this.links.keySet().iterator();
@@ -1303,13 +1335,6 @@ public final class EditorMap extends JPanel implements EventListener
                 MapLinkData link = it.next();
                 if (link.getNode().equals(node))
                 {
-                    if (!link.isConnector())
-                    {
-                        if (this.networkFlattenerListener != null)
-                        {
-                            this.networkFlattenerListener.removeListener(link, ChangeListener.CHANGE_EVENT);
-                        }
-                    }
                     it.remove();
                     break;
                 }
@@ -1321,6 +1346,32 @@ public final class EditorMap extends JPanel implements EventListener
             data.destroy();
         }
         removeAnimation(this.animations.remove(node));
+    }
+
+    /**
+     * Registers listeners on a type node and tracks the registration for deterministic cleanup.
+     * @param node type node
+     */
+    private void registerTypeNodeListeners(final XsdTreeNode node)
+    {
+        if (this.listenedTypeNodes.add(node))
+        {
+            node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED, ReferenceType.WEAK);
+            node.addListener(this, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
+        }
+    }
+
+    /**
+     * Unregisters listeners from a type node if they were previously registered.
+     * @param node type node
+     */
+    private void unregisterTypeNodeListeners(final XsdTreeNode node)
+    {
+        if (node != null && this.listenedTypeNodes.remove(node))
+        {
+            node.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
+            node.removeListener(this, XsdTreeNode.OPTION_CHANGED);
+        }
     }
 
     /**
@@ -1360,16 +1411,12 @@ public final class EditorMap extends JPanel implements EventListener
      */
     private void addRoadLayout(final XsdTreeNode node)
     {
-        RoadLayoutListener roadLayoutListener = new RoadLayoutListener(node, this.editor.getEval());
-        for (MapLinkData linkData : this.links.keySet())
+        RoadLayoutListener roadLayoutListener = getRoadLayoutListener(node);
+        if (roadLayoutListener == null)
         {
-            if (!linkData.isConnector())
-            {
-                roadLayoutListener.addListener(linkData, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
-            }
+            return;
         }
-        this.roadLayoutListeners.put(node, roadLayoutListener);
-        roadLayoutListener.addListener(this.roadLayoutIconListener, ChangeListener.CHANGE_EVENT);
+        notifyRoadLayoutListenerChanged(node);
         this.dirtyRoadLayoutIcons.add(node);
         this.roadLayoutUpdate.request();
     }
@@ -1387,54 +1434,82 @@ public final class EditorMap extends JPanel implements EventListener
         {
             roadLayoutListener.destroy();
         }
+        notifyRoadLayoutListenerChanged(node);
         this.roadLayoutUpdate.request();
     }
 
     /**
-     * Sets the network level flattener.
-     * @param node node of network flattener
-     */
-    private void setNetworkFlattener(final XsdTreeNode node)
-    {
-        if (this.networkFlattenerListener != null)
-        {
-            this.networkFlattenerListener.destroy();
-        }
-        this.networkFlattenerListener = new FlattenerListener(node, this.editor.getEval());
-        for (MapLinkData linkData : this.links.keySet())
-        {
-            if (!linkData.isConnector())
-            {
-                this.networkFlattenerListener.addListener(linkData, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
-            }
-        }
-        node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED, ReferenceType.WEAK);
-    }
-
-    /**
-     * Removes the network flattener.
-     */
-    private void removeNetworkFlattener()
-    {
-        if (this.networkFlattenerListener != null)
-        {
-            this.networkFlattenerListener.destroy();
-        }
-        for (MapLinkData linkData : this.links.keySet())
-        {
-            linkData.notify(new Event(ChangeListener.CHANGE_EVENT, this.networkFlattenerListener.getNode()));
-        }
-        this.networkFlattenerListener = null;
-    }
-
-    /**
-     * Returns the road layout listener from which a {@code MapLinkData} can obtain offsets.
-     * @param node node of a defined layout
-     * @return listener, can be used to obtain offsets
+     * Ensures a road layout listener exists for the given defined road layout node.
+     * @param node defined road-layout node
+     * @return road-layout listener, or {@code null} when the node is not a defined road layout
      */
     RoadLayoutListener getRoadLayoutListener(final XsdTreeNode node)
     {
-        return this.roadLayoutListeners.get(node);
+        if (node == null || !XsdPaths.DEFINED_ROADLAYOUT.equals(node.getPathString()))
+        {
+            return null;
+        }
+        RoadLayoutListener listener = this.roadLayoutListeners.get(node);
+        if (listener == null)
+        {
+            listener = new RoadLayoutListener(node, this.editor.getEval());
+            this.roadLayoutListeners.put(node, listener);
+            listener.addListener(this.roadLayoutIconListener, ChangeListener.CHANGE_EVENT);
+        }
+        return listener;
+    }
+
+    /**
+     * Notifies links that map-level road-layout listener availability changed for a defined road layout.
+     * @param node defined road-layout node
+     */
+    private void notifyRoadLayoutListenerChanged(final XsdTreeNode node)
+    {
+        fireEvent(ROADLAYOUT_AVAILABILITY_CHANGED, node);
+    }
+
+    /**
+     * Initializes the network-level flattener listener for the active file.
+     */
+    private void initializeNetworkFlattenerListener()
+    {
+        XsdTreeNode networkNode = getNetworkNode();
+        if (networkNode != null && networkNode.hasChild("Flattener"))
+        {
+            if (this.networkFlattenerListener != null)
+            {
+                this.networkFlattenerListener.destroy();
+            }
+            this.networkFlattenerListener =
+                    new FlattenerListener(networkNode.getFirstChild("Flattener"), this.editor.getEval());
+        }
+    }
+
+    /**
+     * Returns the network level flattener listener, or {@code null} if no flattener is defined (or was removed).
+     * @return network level flattener listener
+     */
+    FlattenerListener getNetworkFlattenerListener()
+    {
+        if (this.networkFlattenerListener == null)
+        {
+            initializeNetworkFlattenerListener();
+        }
+        return this.networkFlattenerListener;
+    }
+
+    /**
+     * Notifies links that network-level flattener listener availability changed.
+     */
+    private void notifyNetworkFlattenerListenerChanged()
+    {
+        fireEvent(NETWORK_FLATTENER_AVAILABILITY_CHANGED, null);
+    }
+
+    @Override
+    public EventListenerMap getEventListenerMap()
+    {
+        return this.eventMap;
     }
 
     /**
@@ -1573,8 +1648,8 @@ public final class EditorMap extends JPanel implements EventListener
      */
     public Point2d getSnappedWorldCoordinate(final Point2D screenPoint)
     {
-        Point2d world = getPanel().getRenderableScale().getWorldCoordinates(screenPoint,
-                getPanel().getExtent(), getPanel().getSize());
+        Point2d world =
+                getPanel().getRenderableScale().getWorldCoordinates(screenPoint, getPanel().getExtent(), getPanel().getSize());
         return this.inputListener.snapPointToGridForAction(world);
     }
 
