@@ -171,12 +171,12 @@ final class MapContextActions
         }
         // Note: each action should specify its own suitable undo action
         Icon autoFix = IconUtil.of("AutoFix24.png").imageSize(OtsEditor.ICON_SIZE, OtsEditor.ICON_SIZE).get();
-        if (data.isStraight())
+        if (data.isValid() && data.isStraight())
         {
             addContextMenuItem(menu, "Align node directions", autoFix,
                     () -> alignStraightNodeDirections(editorMap, data, new HashSet<>()), data.getEditor());
         }
-        else if (data.isArc())
+        else if (data.isValid() && data.isArc())
         {
             if (data.getStartDirection() != null)
             {
