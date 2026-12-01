@@ -434,7 +434,18 @@ public final class EditorMap extends JPanel implements EventListener
         Dimension maxDim = new Dimension(5000, 1);
         this.toolPanel.add(new Filler(minDim, prefDim, maxDim)); // pushes further elements right aligned
 
-        // view buttons
+        addViewButtons(buttonSize, iconSize);
+
+        add(this.toolPanel, BorderLayout.NORTH);
+    }
+
+    /**
+     * Adds view buttons.
+     * @param buttonSize button size
+     * @param iconSize icon size
+     */
+    private void addViewButtons(final Dimension buttonSize, final int iconSize)
+    {
         this.toolPanel.add(Box.createHorizontalStrut(5));
         JButton resetY = new JButton(IconUtil.of("UpDown24.png").imageSize(iconSize, iconSize).get());
         setSize(resetY, buttonSize, buttonSize);
@@ -461,10 +472,7 @@ public final class EditorMap extends JPanel implements EventListener
             this.updater.update();
         });
         this.toolPanel.add(grid);
-
         this.toolPanel.add(Box.createHorizontalStrut(5));
-
-        add(this.toolPanel, BorderLayout.NORTH);
     }
 
     /**
