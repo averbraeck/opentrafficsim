@@ -108,6 +108,15 @@ public abstract class MapData extends LocalEventProducer implements EvalListener
     }
 
     /**
+     * Adds a subscription that is released when this data object is destroyed.
+     * @param subscription subscription
+     */
+    protected final void addSubscription(final AutoCloseable subscription)
+    {
+        this.subscriptions.add(subscription);
+    }
+
+    /**
      * Destroy this data object and release its subscriptions. Override and call {@code super.destroy()} if subclasses create
      * their own subscriptions or listeners.
      */

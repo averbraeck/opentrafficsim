@@ -61,6 +61,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeUtil;
 import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.listeners.CoupledNodeRef;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.road.network.CrossSectionGeometry;
 import org.opentrafficsim.road.network.Lane;
 import org.opentrafficsim.road.network.StripeData.StripePhaseSync;
@@ -208,6 +209,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     {
         super(map, linkNode, editor);
         // linkNode.getRoot().addListener(this, XsdTreeNodeRoot.NODE_CREATED, ReferenceType.WEAK);
+        addSubscription(Subscriptions.created(getNode(),
+                (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()), this::addCoordinate));
+        addSubscription(Subscriptions.removed(getNode(),
+                (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()), this::removeCoordinate));
         linkNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
         this.nodeStart.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
         this.nodeEnd.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
@@ -520,10 +525,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     }
 
     /**
-     * The map was notified a new coordinate node was added. The node may or may not be part of this link.
-     * @param node added coordinate node.
+     * Adds a coordinate node if it is part of this link.
+     * @param node added coordinate node
      */
-    public void addCoordinate(final XsdTreeNode node)
+    private void addCoordinate(final XsdTreeNode node)
     {
         if (this.shapeListener.shapeNode != null && this.shapeListener.shapeNode.equals(node.getParent()))
         {
@@ -536,10 +541,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     }
 
     /**
-     * The map was notified a coordinate node was removed. The node may or may not be part of this link.
-     * @param node removed coordinate node.
+     * Removes a coordinate node if it is part of this link.
+     * @param node removed coordinate node
      */
-    public void removeCoordinate(final XsdTreeNode node)
+    private void removeCoordinate(final XsdTreeNode node)
     {
         // this.shapeListener.shapeNode.equals(node.getParent()) does not work as the parent is null after being removed
         // this.shapeListener.coordinates.containsKey() id. as the ordering is incomplete as the node is removed from the parent

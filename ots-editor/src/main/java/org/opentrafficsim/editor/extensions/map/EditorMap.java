@@ -839,13 +839,6 @@ public final class EditorMap extends JPanel implements EventListener
                 add(node);
             }
         }
-        else if (node.getPathString().equals(XsdPaths.POLYLINE_COORDINATE))
-        {
-            for (MapLinkData linkData : this.links.keySet())
-            {
-                linkData.addCoordinate(node);
-            }
-        }
         else if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT))
         {
             addRoadLayout(node);
@@ -903,13 +896,6 @@ public final class EditorMap extends JPanel implements EventListener
         {
             remove(node); // updates animation panel
             this.links.keySet().forEach((linkData) -> linkData.notifyNodeRemoved(node));
-        }
-        else if (node.getPathString().equals(XsdPaths.POLYLINE_COORDINATE))
-        {
-            for (MapLinkData linkData : this.links.keySet())
-            {
-                linkData.removeCoordinate(node);
-            }
         }
         else if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT))
         {
