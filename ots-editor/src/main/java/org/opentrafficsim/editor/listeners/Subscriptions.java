@@ -33,6 +33,10 @@ import org.opentrafficsim.editor.XsdTreeNodeRoot;
 public class Subscriptions implements AutoCloseable
 {
 
+    /** Event types on all nodes that constitute a change. */
+    public static final EventType[] NODE_EVENT_TYPES = {XsdTreeNode.MOVED, XsdTreeNode.VALUE_CHANGED,
+            XsdTreeNode.OPTION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED, XsdTreeNode.ACTIVATION_CHANGED};
+
     /** Subscriptions, in registration order. */
     private final Deque<AutoCloseable> subscriptions = new ArrayDeque<>();
 

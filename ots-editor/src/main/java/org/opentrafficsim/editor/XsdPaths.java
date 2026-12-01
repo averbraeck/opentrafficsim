@@ -49,6 +49,12 @@ public final class XsdPaths
     /** Road layout path. */
     public static final String ROADLAYOUT = LINK + ".RoadLayout";
 
+    /** Lane override path. */
+    public static final String LANE_OVERRIDE = LINK + ".LaneOverride";
+
+    /** Stripe override path. */
+    public static final String STRIPE_OVERRIDE = LINK + ".StripeOverride";
+
     /** OD options item path. */
     public static final String OD_OPTIONS_ITEM = "Ots.Demand.OdOptions.OdOptionsItem";
 

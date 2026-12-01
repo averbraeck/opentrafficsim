@@ -7,7 +7,6 @@ import javax.swing.JComboBox;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
-import org.djutils.event.EventType;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.ScenarioWrapper;
@@ -29,10 +28,6 @@ import org.opentrafficsim.editor.XsdTreeNodeRoot;
  */
 public class ChangesListener implements EventListener
 {
-
-    /** Event types on all nodes that constitute a change. */
-    private static final EventType[] NODE_EVENT_TYPES = {XsdTreeNode.MOVED, XsdTreeNode.VALUE_CHANGED,
-            XsdTreeNode.OPTION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED, XsdTreeNode.ACTIVATION_CHANGED};
 
     /** Subscriptions to nodes and root lifecycle events. */
     private final Subscriptions subscriptions = new Subscriptions();
@@ -60,7 +55,7 @@ public class ChangesListener implements EventListener
         this.editor = editor;
         this.scenario = scenario;
         this.scenarioNameListener = (event) -> this.scenario.repaint();
-        this.subscriptions.add(Subscriptions.subtree(root, this, NODE_EVENT_TYPES));
+        this.subscriptions.add(Subscriptions.subtree(root, this, Subscriptions.NODE_EVENT_TYPES));
         this.subscriptions.add(Subscriptions.created(root, (node) -> true, this::nodeCreated));
         this.subscriptions.add(Subscriptions.removed(root, (node) -> true, this::nodeRemoved));
     }

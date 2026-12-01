@@ -245,9 +245,6 @@ public final class EditorMap extends JPanel implements EventListener
         }
     };
 
-    /** Listeners to lane and stripe overrides. */
-    private final Map<XsdTreeNode, ChangeListener> overrideListeners = new LinkedHashMap<>();
-
     /** Updater of map animation. */
     private final MapUpdater updater = new MapUpdater();
 
@@ -847,30 +844,6 @@ public final class EditorMap extends JPanel implements EventListener
         {
             setNetworkFlattener(node);
         }
-        else if (node.getPathString().endsWith("LaneOverride") || node.getPathString().endsWith("StripeOverride"))
-        {
-            ChangeListener listener = new ChangeListener(node, this.editor.getEval())
-            {
-                @Override
-                public void notify(final Event event)
-                {
-                    if (event.getType().equals(ChangeListener.CHANGE_EVENT))
-                    {
-                        MapData data = EditorMap.this.datas.get(getNode().getParent().getParent());
-                        if (data instanceof MapLinkData linkData)
-                        {
-                            linkData.update();
-                        }
-                    }
-                    else
-                    {
-                        super.notify(event);
-                    }
-                }
-            };
-            this.overrideListeners.put(node, listener);
-            listener.addListener(listener, ChangeListener.CHANGE_EVENT); // register to self, but for change events
-        }
         // When a node is restored, child nodes may also be restored later.
         SwingUtilities.invokeLater(() ->
         {
@@ -895,7 +868,6 @@ public final class EditorMap extends JPanel implements EventListener
         if (this.datas.containsKey(node)) // node.isType does not work as parent is gone, i.e. type is just "Node"
         {
             remove(node); // updates animation panel
-            this.links.keySet().forEach((linkData) -> linkData.notifyNodeRemoved(node));
         }
         else if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT))
         {
@@ -904,20 +876,6 @@ public final class EditorMap extends JPanel implements EventListener
         else if (node.getPathString().equals(XsdPaths.NETWORK + ".Flattener"))
         {
             removeNetworkFlattener();
-        }
-        else if (node.getPathString().endsWith("LaneOverride") || node.getPathString().endsWith("StripeOverride"))
-        {
-            ChangeListener listener = this.overrideListeners.remove(node);
-            if (listener != null)
-            {
-                listener.removeListener(listener, ChangeListener.CHANGE_EVENT);
-                listener.destroy();
-            }
-        }
-        else if (node.getPathString().equals(XsdPaths.NODE))
-        {
-            // usually "if (this.datas.containsKey(node))" will catch this, but not always
-            this.links.keySet().forEach((linkData) -> linkData.notifyNodeRemoved(node));
         }
         this.updater.update();
     }

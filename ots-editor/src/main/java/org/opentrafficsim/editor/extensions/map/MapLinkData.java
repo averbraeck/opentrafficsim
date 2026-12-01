@@ -209,10 +209,13 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     {
         super(map, linkNode, editor);
         // linkNode.getRoot().addListener(this, XsdTreeNodeRoot.NODE_CREATED, ReferenceType.WEAK);
+        addSubscription(Subscriptions.created(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
+                this::addCoordinate));
+        addSubscription(Subscriptions.removed(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
+                this::removeCoordinate));
         addSubscription(Subscriptions.created(getNode(),
-                (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()), this::addCoordinate));
-        addSubscription(Subscriptions.removed(getNode(),
-                (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()), this::removeCoordinate));
+                (n) -> XsdPaths.LANE_OVERRIDE.equals(n.getPathString()) || XsdPaths.STRIPE_OVERRIDE.equals(n.getPathString()),
+                (n) -> addSubscription(Subscriptions.subtree(n, (e) -> update(), Subscriptions.NODE_EVENT_TYPES))));
         linkNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
         this.nodeStart.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
         this.nodeEnd.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
@@ -970,19 +973,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             this.shapeListener.updateShape();
             setDirtyAndCheckValidity();
         }
-    }
-
-    /**
-     * Notification from the Map that a node (Ots.Network.Node) is removed.
-     * @param node node of node
-     */
-    public void notifyNodeRemoved(final XsdTreeNode node)
-    {
-        if (node == null)
-        {
-            return;
-        }
-        setDirtyAndCheckValidity();
     }
 
     /**
