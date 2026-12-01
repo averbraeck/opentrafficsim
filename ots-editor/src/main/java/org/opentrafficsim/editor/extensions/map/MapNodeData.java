@@ -21,6 +21,7 @@ import org.opentrafficsim.editor.OtsEditorProperties;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 
 /**
  * NodeData for the editor Map.
@@ -76,6 +77,7 @@ public class MapNodeData extends MapData implements NodeData, EventListener
     public MapNodeData(final EditorMap map, final XsdTreeNode nodeNode, final OtsEditor editor)
     {
         super(map, nodeNode, editor);
+        addSubscription(Subscriptions.on(map, EditorMap.LINK_GEOMETRY_CHANGED, this));
         getNode().addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
         // for when node is duplicated, set data immediately
         if (getNode().isActive())
@@ -144,6 +146,11 @@ public class MapNodeData extends MapData implements NodeData, EventListener
     @Override
     public void notify(final Event event)
     {
+        if (event.getType().equals(EditorMap.LINK_GEOMETRY_CHANGED))
+        {
+            onLinkGeometryChanged((XsdTreeNode) event.getContent());
+            return;
+        }
         String attribute = (String) ((Object[]) event.getContent())[1];
         String value = getNode().getAttributeValueOrDefault(attribute);
         if ("Id".equals(attribute))
@@ -166,6 +173,34 @@ public class MapNodeData extends MapData implements NodeData, EventListener
             return;
         }
         setLocation();
+    }
+
+    /**
+     * Updates node color when a connected link recalculated geometry.
+     * @param linkNode link node whose geometry changed
+     */
+    private void onLinkGeometryChanged(final XsdTreeNode linkNode)
+    {
+        if (linkNode == null)
+        {
+            return;
+        }
+        MapData data = getMap().getData(linkNode).orElse(null);
+        if (!(data instanceof MapLinkData linkData))
+        {
+            return;
+        }
+        XsdTreeNode node = getNode();
+        if (!node.equals(linkData.getStartNode()) && !node.equals(linkData.getEndNode()))
+        {
+            return;
+        }
+        Color previousColor = this.color;
+        setColor();
+        if (!previousColor.equals(this.color))
+        {
+            fireEvent(new Event(MAP_DATA_CHANGED, null));
+        }
     }
 
     @Override

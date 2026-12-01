@@ -123,6 +123,11 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             new MetaData("Network flattener listener availability changed",
                     "The network-level flattener listener became available or unavailable."));
 
+    /** Event fired when link geometry was recalculated. */
+    static final EventType LINK_GEOMETRY_CHANGED = new EventType("LINK_GEOMETRY_CHANGED",
+            new MetaData("Link geometry changed", "A link recalculated its geometry.",
+                    new ObjectDescriptor("node", "Link node with recalculated geometry.", XsdTreeNode.class)));
+
     /** Name of the map tab in the editor. */
     public static final String MAP_TAB = "Map";
 
@@ -1504,6 +1509,15 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     private void notifyNetworkFlattenerListenerChanged()
     {
         fireEvent(NETWORK_FLATTENER_AVAILABILITY_CHANGED, null);
+    }
+
+    /**
+     * Notifies map listeners that link geometry was recalculated.
+     * @param node link node with recalculated geometry
+     */
+    void notifyLinkGeometryChanged(final XsdTreeNode node)
+    {
+        fireEvent(LINK_GEOMETRY_CHANGED, node);
     }
 
     @Override

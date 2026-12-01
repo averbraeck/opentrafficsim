@@ -631,8 +631,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         }
         this.priorityAnimation = new PriorityAnimation(new MapPriorityData(this), getMap().getContextualized());
         buildLayout();
-        updateNode(getStartNode());
-        updateNode(getEndNode());
+        getMap().notifyLinkGeometryChanged(getNode());
     }
 
     /**
@@ -669,24 +668,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             fromPoint = OtsGeometryUtil.offsetPoint(fromPoint, offset.si);
         }
         return fromPoint;
-    }
-
-    /**
-     * Invokes {@code update()} on the map data of the given node, if available. This refreshes the node color, which depends on
-     * the alignment of all links connected to the node.
-     * @param node node
-     */
-    private void updateNode(final XsdTreeNode node)
-    {
-        if (node == null)
-        {
-            return;
-        }
-        MapData data = getMap().getData(node).orElse(null);
-        if (data instanceof MapNodeData nodeData)
-        {
-            nodeData.update();
-        }
     }
 
     /**
