@@ -747,6 +747,24 @@
       <xsd:field xpath="@Link" />
     </xsd:keyref>
 
+    <!-- TrafCod.Detector.SingleLane.Link = DetectorType.Id -->
+    <xsd:keyref name="trafCodDetectorSingleLaneLinkIdRef" refer="ots:linkKey">
+      <xsd:selector xpath="ots:Control/ots:TrafCod/ots:Detector/ots:SingleLane/ots:Link" />
+      <xsd:field xpath="." />
+    </xsd:keyref>
+    
+    <!-- TrafCod.Detector.MultipleLane.entryLink = DetectorType.Id -->
+    <xsd:keyref name="trafCodDetectorMultiplLaneEntryLinkIdRef" refer="ots:linkKey">
+      <xsd:selector xpath="ots:Control/ots:TrafCod/ots:Detector/ots:MultipleLane/ots:EntryLink" />
+      <xsd:field xpath="." />
+    </xsd:keyref>
+    
+    <!-- TrafCod.Detector.MultipleLane.entryLink = DetectorType.Id -->
+    <xsd:keyref name="trafCodDetectorMultiplLaneExitLinkIdRef" refer="ots:linkKey">
+      <xsd:selector xpath="ots:Control/ots:TrafCod/ots:Detector/ots:MultipleLane/ots:ExitLink" />
+      <xsd:field xpath="." />
+    </xsd:keyref>
+
     <!-- TrafCod.Detector.Type = DetectorType.Id -->
     <xsd:keyref name="trafCodDetectorTypeIdRef" refer="ots:detectorTypeKey">
       <xsd:selector xpath="ots:Control/ots:TrafCod/ots:Detector" />
