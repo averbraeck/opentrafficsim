@@ -93,7 +93,6 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
-import org.djutils.eval.Eval;
 import org.djutils.event.EventListener;
 import org.djutils.event.EventListenerMap;
 import org.djutils.event.EventProducer;
@@ -2014,8 +2013,10 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             XsdTreeNodeRoot root = ((XsdTreeTableModel) OtsEditor.this.treeTable.getTree().getModel()).getDataRoot();
             root.setBaseUri(basePath);
             root.loadXmlNodes(document.getFirstChild());
-            this.evalWrapper.setIgnoreEval(false);
+            // Stop ignoring changes before the evaluator notifies its listeners, so that keyref validation (and coupling) is
+            // no longer suppressed when references re-resolve as a result of that notification.
             this.ignoreChanges = false;
+            this.evalWrapper.setIgnoreEval(false);
             this.undo.clear();
             setUnsavedChanges(false);
             setStatusLabel(postLoadStatus);
@@ -2027,8 +2028,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
         catch (SAXException | IOException | ParserConfigurationException exception)
         {
-            this.evalWrapper.setIgnoreEval(false);
             this.ignoreChanges = false;
+            this.evalWrapper.setIgnoreEval(false);
             SwingUtilities.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
             return false;
         }

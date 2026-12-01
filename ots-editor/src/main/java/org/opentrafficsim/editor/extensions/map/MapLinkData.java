@@ -60,6 +60,7 @@ import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeUtil;
 import org.opentrafficsim.editor.extensions.Adapters;
+import org.opentrafficsim.editor.listeners.CoupledNodeRef;
 import org.opentrafficsim.road.network.CrossSectionGeometry;
 import org.opentrafficsim.road.network.Lane;
 import org.opentrafficsim.road.network.StripeData.StripePhaseSync;
@@ -97,11 +98,13 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     /** String attribute. */
     private String id = "";
 
-    /** Tree node of start. */
-    private XsdTreeNode nodeStart;
+    /** Reference to the tree node of start. */
+    private final CoupledNodeRef nodeStart =
+            new CoupledNodeRef(getNode(), "NodeStart", "Node", getEval(), (node) -> setDirtyAndCheckValidity());
 
-    /** Tree node of end. */
-    private XsdTreeNode nodeEnd;
+    /** Reference to the tree node of end. */
+    private final CoupledNodeRef nodeEnd =
+            new CoupledNodeRef(getNode(), "NodeEnd", "Node", getEval(), (node) -> setDirtyAndCheckValidity());
 
     /** Start direction. */
     private Direction directionStart = Direction.ZERO;
@@ -169,11 +172,13 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     /** Whether this is a connector. */
     private final boolean isConnector;
 
-    /** Centroid node of this connector, if it is a connector. */
-    private XsdTreeNode centroid;
+    /** Reference to the centroid node of this connector, if it is a connector. */
+    private final CoupledNodeRef centroid =
+            new CoupledNodeRef(getNode(), "Centroid", "Centroid", getEval(), (node) -> setDirtyAndCheckValidity());
 
-    /** Regular node of this connector, if it is a connector. */
-    private XsdTreeNode connectorNode;
+    /** Reference to the regular node of this connector, if it is a connector. */
+    private final CoupledNodeRef connectorNode =
+            new CoupledNodeRef(getNode(), "Node", "Node", getEval(), (node) -> setDirtyAndCheckValidity());
 
     /** Whether link geometry is dirty. */
     private boolean dirtyGeometry = true;
@@ -204,15 +209,17 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         super(map, linkNode, editor);
         // linkNode.getRoot().addListener(this, XsdTreeNodeRoot.NODE_CREATED, ReferenceType.WEAK);
         linkNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
+        this.nodeStart.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
+        this.nodeEnd.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
+        this.centroid.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
+        this.connectorNode.listen(XsdTreeNode.ATTRIBUTE_CHANGED, this);
         this.isConnector = "Connector".equals(linkNode.getNodeName());
         if (this.isConnector)
         {
             laterIfNotDestroyed(() ->
             {
-                // this is for when the centroid or node is later in a loaded xml
+                // the node references pick up late-arriving centroid and connector nodes themselves
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Id", null}));
-                this.centroid = replaceNode(this.centroid, linkNode.getCoupledNodeAttribute("Centroid").orElse(null));
-                this.connectorNode = replaceNode(this.connectorNode, linkNode.getCoupledNodeAttribute("Node").orElse(null));
                 setDirtyAndCheckValidity();
             });
             return;
@@ -258,8 +265,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 shape.addListener(this.shapeListener, XsdTreeNode.OPTION_CHANGED, ReferenceType.WEAK);
 
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Id", null}));
-                this.nodeStart = replaceNode(this.nodeStart, linkNode.getCoupledNodeAttribute("NodeStart").orElse(null));
-                this.nodeEnd = replaceNode(this.nodeEnd, linkNode.getCoupledNodeAttribute("NodeEnd").orElse(null));
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "OffsetStart", null}));
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "OffsetEnd", null}));
                 // Use the shape node itself as previous so listeners treat this as a real selection/state sync (not a no-op).
@@ -316,22 +321,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         {
             getMap().removeAnimation(this.priorityAnimation);
         }
-        if (this.nodeStart != null)
-        {
-            this.nodeStart.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
-        if (this.nodeEnd != null)
-        {
-            this.nodeEnd.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
-        if (this.centroid != null)
-        {
-            this.centroid.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
-        if (this.connectorNode != null)
-        {
-            this.connectorNode.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
+        this.nodeStart.close();
+        this.nodeEnd.close();
+        this.centroid.close();
+        this.connectorNode.close();
         this.roadLayoutNode = null;
         getMap().scheduleStripeSynchronization();
     }
@@ -497,26 +490,17 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         String attribute = (String) content[1];
         String value = node.getAttributeValueOrDefault(attribute);
 
-        if ("Id".equals(attribute) && node.getNodeName().equals("Link"))
+        if (node.equals(getNode()) && "Id".equals(attribute))
         {
             this.id = value == null ? "" : value;
+            fireEvent(new Event(MAP_DATA_CHANGED, null));
             return;
         }
-        else if ("NodeStart".equals(attribute))
+        else if (node.equals(getNode()) && "Type".equals(attribute))
         {
-            this.nodeStart = replaceNode(this.nodeStart, getNode().getCoupledNodeAttribute("NodeStart").orElse(null));
-        }
-        else if ("NodeEnd".equals(attribute))
-        {
-            this.nodeEnd = replaceNode(this.nodeEnd, getNode().getCoupledNodeAttribute("NodeEnd").orElse(null));
-        }
-        else if ("Centroid".equals(attribute))
-        {
-            this.centroid = replaceNode(this.centroid, getNode().getCoupledNodeAttribute("Centroid").orElse(null));
-        }
-        else if ("Node".equals(attribute))
-        {
-            this.connectorNode = replaceNode(this.connectorNode, getNode().getCoupledNodeAttribute("Node").orElse(null));
+            getMap().updateLinkTypeColor(this);
+            fireEvent(new Event(MAP_DATA_CHANGED, null));
+            return;
         }
         else if ("OffsetStart".equals(attribute))
         {
@@ -533,78 +517,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             return;
         }
         setDirtyAndCheckValidity();
-    }
-
-    /**
-     * Replaces the old node with the new node, adding and removing this as a listener as required. If a node refers to a
-     * default input parameter node, the node that the input parameter id refers to is found instead.
-     * @param oldNode former node.
-     * @param newNode new node.
-     * @return the actual new node (Ots.Network.Node).
-     */
-    private XsdTreeNode replaceNode(final XsdTreeNode oldNode, final XsdTreeNode newNode)
-    {
-        if (oldNode != null)
-        {
-            oldNode.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-            if (oldNode.getPathString().equals(XsdPaths.DEFAULT_INPUT_PARAMETER_STRING))
-            {
-                XsdTreeNode node = findInputNode(newNode);
-                if (node != null)
-                {
-                    node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                }
-            }
-        }
-        if (newNode != null)
-        {
-            newNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-            if (newNode.getPathString().equals(XsdPaths.DEFAULT_INPUT_PARAMETER_STRING))
-            {
-                XsdTreeNode node = findInputNode(newNode);
-                if (node != null)
-                {
-                    node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                }
-                return node;
-            }
-        }
-        return newNode;
-    }
-
-    /**
-     * Finds the network node that the value of an input parameter node refers to.
-     * @param inputParameter input parameter node (default).
-     * @return the actual node (Ots.Network.Node).
-     */
-    private XsdTreeNode findInputNode(final XsdTreeNode inputParameter)
-    {
-        String inputId = inputParameter.getId();
-        String nodeId;
-        try
-        {
-            nodeId = (String) getEval().get().evaluate(inputId.substring(1, inputId.length() - 1));
-        }
-        catch (IllegalArgumentException ex)
-        {
-            // expression could not be evaluated, possibly a missing parameter
-            return null;
-        }
-        XsdTreeNode ots = inputParameter.getRoot();
-        for (XsdTreeNode child : ots.getChildren())
-        {
-            if (child.getPathString().equals(XsdPaths.NETWORK))
-            {
-                for (XsdTreeNode networkElement : child.getChildren())
-                {
-                    if (networkElement.isType("Node") && nodeId != null && nodeId.equals(networkElement.getId()))
-                    {
-                        return networkElement;
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     /**
@@ -658,13 +570,15 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         // Connector
         if (this.isConnector)
         {
-            if (this.centroid == null || this.connectorNode == null)
+            XsdTreeNode centroidNode = this.centroid.get().orElse(null);
+            XsdTreeNode connector = this.connectorNode.get().orElse(null);
+            if (centroidNode == null || connector == null)
             {
                 setInvalid();
                 return;
             }
-            executeForAttribute((v) -> this.pointStart = v, this.centroid, "Coordinate", Adapters.get(Point2d.class));
-            executeForAttribute((v) -> this.pointEnd = v, this.connectorNode, "Coordinate", Adapters.get(Point2d.class));
+            executeForAttribute((v) -> this.pointStart = v, centroidNode, "Coordinate", Adapters.get(Point2d.class));
+            executeForAttribute((v) -> this.pointEnd = v, connector, "Coordinate", Adapters.get(Point2d.class));
             if (this.pointStart == null || this.pointEnd == null)
             {
                 setInvalid();
@@ -675,16 +589,17 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         }
 
         // Node
-        if (this.nodeStart == null || this.nodeEnd == null || this.nodeStart.equals(this.nodeEnd)
-                || this.shapeListener.shapeNode == null)
+        XsdTreeNode startNode = this.nodeStart.get().orElse(null);
+        XsdTreeNode endNode = this.nodeEnd.get().orElse(null);
+        if (startNode == null || endNode == null || startNode.equals(endNode) || this.shapeListener.shapeNode == null)
         {
             setInvalid();
             return;
         }
-        executeForAttribute((v) -> this.pointStart = v, this.nodeStart, "Coordinate", Adapters.get(Point2d.class));
-        executeForAttribute((v) -> this.directionStart = v, this.nodeStart, "Direction", Adapters.get(Direction.class));
-        executeForAttribute((v) -> this.pointEnd = v, this.nodeEnd, "Coordinate", Adapters.get(Point2d.class));
-        executeForAttribute((v) -> this.directionEnd = v, this.nodeEnd, "Direction", Adapters.get(Direction.class));
+        executeForAttribute((v) -> this.pointStart = v, startNode, "Coordinate", Adapters.get(Point2d.class));
+        executeForAttribute((v) -> this.directionStart = v, startNode, "Direction", Adapters.get(Direction.class));
+        executeForAttribute((v) -> this.pointEnd = v, endNode, "Coordinate", Adapters.get(Point2d.class));
+        executeForAttribute((v) -> this.directionEnd = v, endNode, "Direction", Adapters.get(Direction.class));
         if (this.pointStart == null || this.pointEnd == null)
         {
             setInvalid();
@@ -713,8 +628,9 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
 
         XsdTreeNode linkNode = getNode();
         if (linkNode.getParent() == null || !linkNode.isActive()
-                || (this.isConnector && (this.centroid == null || this.connectorNode == null)) || (!this.isConnector
-                        && (this.nodeStart == null || this.nodeEnd == null || this.shapeListener.shapeNode == null)))
+                || (this.isConnector && (this.centroid.get().isEmpty() || this.connectorNode.get().isEmpty()))
+                || (!this.isConnector && (this.nodeStart.get().isEmpty() || this.nodeEnd.get().isEmpty()
+                        || this.shapeListener.shapeNode == null)))
         {
             this.dirtyGeometry = false;
             this.dirtyLayout = false;
@@ -752,8 +668,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         }
         this.priorityAnimation = new PriorityAnimation(new MapPriorityData(this), getMap().getContextualized());
         buildLayout();
-        updateNode(this.nodeStart);
-        updateNode(this.nodeEnd);
+        updateNode(getStartNode());
+        updateNode(getEndNode());
     }
 
     /**
@@ -1039,8 +955,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         if (getNode().isActive())
         {
             this.id = getNode().getId() == null ? "" : getNode().getId();
-            this.nodeStart = replaceNode(this.nodeStart, getNode().getCoupledNodeAttribute("NodeStart").orElse(null));
-            this.nodeEnd = replaceNode(this.nodeEnd, getNode().getCoupledNodeAttribute("NodeEnd").orElse(null));
             XsdTreeNode node = getNode();
             if (node != null && node.getPathString().equals(XsdPaths.LINK)) // Connectors have no offsets
             {
@@ -1054,45 +968,16 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     }
 
     /**
-     * Notification from the Map that a node (Ots.Network.Node) was created or its id was changed.
-     */
-    public void nodeCreatedOrIdChanged()
-    {
-        this.nodeStart = replaceNode(this.nodeStart, getNode().getCoupledNodeAttribute("NodeStart").orElse(null));
-        this.nodeEnd = replaceNode(this.nodeEnd, getNode().getCoupledNodeAttribute("NodeEnd").orElse(null));
-        this.centroid = replaceNode(this.centroid, getNode().getCoupledNodeAttribute("Centroid").orElse(null));
-        this.connectorNode = replaceNode(this.connectorNode, getNode().getCoupledNodeAttribute("Node").orElse(null));
-        setDirtyAndCheckValidity();
-    }
-
-    /**
      * Notification from the Map that a node (Ots.Network.Node) is removed.
      * @param node node of node
      */
     public void notifyNodeRemoved(final XsdTreeNode node)
     {
-        if (node.equals(this.nodeStart))
+        if (node == null)
         {
-            this.nodeStart = null;
-            this.directionStart = null;
-            setDirtyAndCheckValidity();
+            return;
         }
-        else if (node.equals(this.nodeEnd))
-        {
-            this.nodeEnd = null;
-            this.directionEnd = null;
-            setDirtyAndCheckValidity();
-        }
-        else if (node.equals(this.centroid))
-        {
-            this.centroid = null;
-            setDirtyAndCheckValidity();
-        }
-        else if (node.equals(this.connectorNode))
-        {
-            this.connectorNode = null;
-            setDirtyAndCheckValidity();
-        }
+        setDirtyAndCheckValidity();
     }
 
     /**
@@ -1445,7 +1330,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     public XsdTreeNode getStartNode()
     {
-        return this.nodeStart;
+        return this.nodeStart.get().orElse(null);
     }
 
     /**
@@ -1454,7 +1339,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     public XsdTreeNode getEndNode()
     {
-        return this.nodeEnd;
+        return this.nodeEnd.get().orElse(null);
     }
 
     /**

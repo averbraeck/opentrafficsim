@@ -31,7 +31,6 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
     public MapTrafficLightData(final EditorMap map, final XsdTreeNode node, final OtsEditor editor)
     {
         super(map, node, editor);
-        setLinkNode(getNode().getParent());
         this.changeListener = new ChangeListener(node, editor.getEval()); // update on TurnOnRed change to show/hide bulb
         this.changeListener.addListener(this, ChangeListener.CHANGE_EVENT);
     }

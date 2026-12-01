@@ -16,14 +16,14 @@ import org.opentrafficsim.base.geometry.OtsShape;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
+import org.opentrafficsim.editor.listeners.CoupledNodeRef;
 import org.opentrafficsim.road.network.factory.xml.utils.ParseUtil;
 import org.opentrafficsim.xml.bindings.types.LengthBeginEndType.LengthBeginEnd;
 
 /**
- * Data class for objects that are drawn at a lane position. Implementations must call setLinkNode() in their constructor or by
- * some other dynamic means, or the XSD node must have a Link attribute that points to the XSD node of a link by a keyref. This
- * class will listen to attributes Id, Link, Lane and Position, and update visualization as needed. Attributes Id and Link are
- * optional.
+ * Data class for objects that are drawn at a lane position. Nodes with a Link attribute follow that attribute automatically;
+ * for other node types the parent node is the link. This class will listen to attributes Id, Link, Lane and Position, and
+ * update visualization as needed. Attributes Id and Link are optional.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -63,8 +63,8 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
     /** Line on lane. */
     private PolyLine2d line;
 
-    /** Node of link. */
-    private XsdTreeNode lastLinkNode;
+    /** Reference to the node of the link. */
+    private final CoupledNodeRef lastLinkNode;
 
     /** Link data on which this object listens for layout rebuilds. */
     private MapLinkData lastLinkData;
@@ -81,6 +81,9 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
     public MapLaneBasedObjectData(final EditorMap map, final XsdTreeNode node, final OtsEditor editor)
     {
         super(map, node, editor);
+        this.lastLinkNode =
+                getNode().hasAttribute("Link") ? new CoupledNodeRef(getNode(), "Link", "Link", getEval(), this::linkNodeChanged)
+                        : CoupledNodeRef.forParent(getNode(), this::linkNodeChanged);
         getNode().addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
         if (getNode().isActive())
         {
@@ -88,38 +91,34 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             {
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Id", null}));
             }
-            if (getNode().hasAttribute("Link"))
-            {
-                notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Link", null}));
-            }
+            linkNodeChanged(this.lastLinkNode.get().orElse(null));
             notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Lane", null}));
             notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Position", null}));
         }
     }
 
     /**
-     * Sets a node as link. Sub-classes may call this in their constructor if it is a fixed node. This class will listen to
-     * changes in the Link attribute, and set a coupled node as link node if it exists.
-     * @param linkNode link node.
+     * Handles a change in the link node reference.
+     * @param linkNode new link node, or {@code null} if the reference was cleared
      */
-    protected void setLinkNode(final XsdTreeNode linkNode)
+    private void linkNodeChanged(final XsdTreeNode linkNode)
     {
         if (this.lastLinkData != null)
         {
             this.lastLinkData.removeListener(this, MapLinkData.LAYOUT_REBUILT);
             this.lastLinkData = null;
         }
-        this.lastLinkNode = linkNode;
-        if (linkNode == null)
+        if (linkNode != null)
         {
-            return;
+            Optional<MapData> data = getMap().getData(linkNode);
+            if (data.orElse(null) instanceof MapLinkData linkData)
+            {
+                this.lastLinkData = linkData;
+                linkData.addListener(this, MapLinkData.LAYOUT_REBUILT, ReferenceType.WEAK);
+            }
         }
-        Optional<MapData> data = getMap().getData(linkNode);
-        if (data.orElse(null) instanceof MapLinkData linkData)
-        {
-            this.lastLinkData = linkData;
-            linkData.addListener(this, MapLinkData.LAYOUT_REBUILT, ReferenceType.WEAK);
-        }
+        setLocation();
+        getMap().update();
     }
 
     @Override
@@ -128,6 +127,7 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
         this.destroyed = true;
         super.destroy();
         getNode().removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+        this.lastLinkNode.close();
         if (this.lastLinkData != null)
         {
             this.lastLinkData.removeListener(this, MapLinkData.LAYOUT_REBUILT);
@@ -185,9 +185,10 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
     {
         StringBuilder str = new StringBuilder();
         String sep = "";
-        if (this.lastLinkNode != null)
+        XsdTreeNode linkNode = this.lastLinkNode.get().orElse(null);
+        if (linkNode != null)
         {
-            str.append(this.lastLinkNode.getId());
+            str.append(linkNode.getId());
             sep = ".";
         }
         if (this.lane != null)
@@ -212,11 +213,6 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
         {
             this.id = getNode().getId() == null ? "" : getNode().getId();
         }
-        if (getNode().hasAttribute("Link"))
-        {
-            XsdTreeNode linkNode = getNode().getCoupledNodeAttribute("Link").orElse(null);
-            setLinkNode(linkNode);
-        }
         executeForAttribute((v) -> this.lane = v, getNode(), "Lane", Adapters.get(String.class));
         executeForAttribute((v) -> this.position = v, getNode(), "Position", Adapters.get(LengthBeginEnd.class));
         setLocation();
@@ -237,12 +233,6 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             if ("Id".equals(attribute))
             {
                 this.id = value == null ? "" : value;
-            }
-            else if ("Link".equals(attribute))
-            {
-                XsdTreeNode linkNode = getNode().getCoupledNodeAttribute("Link").orElse(null);
-                setLinkNode(linkNode);
-                setLocation();
             }
             else if ("Lane".equals(attribute))
             {
@@ -269,11 +259,12 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
      */
     public Optional<PolyLine2d> getLaneCenterLine()
     {
-        if (this.lane == null || this.lastLinkNode == null)
+        XsdTreeNode linkNode = this.lastLinkNode.get().orElse(null);
+        if (this.lane == null || linkNode == null)
         {
             return Optional.empty();
         }
-        Optional<MapData> linkDataOptional = getMap().getData(this.lastLinkNode);
+        Optional<MapData> linkDataOptional = getMap().getData(linkNode);
         if (linkDataOptional.isEmpty())
         {
             return Optional.empty();
@@ -292,12 +283,13 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
      */
     private void setLocation()
     {
-        if (this.lane == null || this.position == null || this.lastLinkNode == null)
+        XsdTreeNode linkNode = this.lastLinkNode.get().orElse(null);
+        if (this.lane == null || this.position == null || linkNode == null)
         {
             setInvalid();
             return;
         }
-        Optional<MapData> linkDataOptional = getMap().getData(this.lastLinkNode);
+        Optional<MapData> linkDataOptional = getMap().getData(linkNode);
         if (linkDataOptional.isEmpty())
         {
             setInvalid();

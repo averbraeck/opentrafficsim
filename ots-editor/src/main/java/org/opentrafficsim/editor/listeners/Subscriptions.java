@@ -219,9 +219,14 @@ public class Subscriptions implements AutoCloseable
         EventType[] eventTypes = Arrays.copyOf(types, types.length);
         XsdTreeNodeRoot root = scope.getRoot();
         Set<XsdTreeNode> listenedNodes = new LinkedHashSet<>();
+        boolean[] closed = {false};
 
         EventListener lifecycleListener = (event) ->
         {
+            if (closed[0])
+            {
+                return; // the subscription was closed while this event was being dispatched
+            }
             XsdTreeNode eventNode = eventNode(event);
             if (!isInScope(scope, eventNode))
             {
@@ -252,6 +257,7 @@ public class Subscriptions implements AutoCloseable
 
         return new ListenerHandle(() ->
         {
+            closed[0] = true;
             for (XsdTreeNode eventNode : new LinkedHashSet<>(listenedNodes))
             {
                 for (EventType type : eventTypes)

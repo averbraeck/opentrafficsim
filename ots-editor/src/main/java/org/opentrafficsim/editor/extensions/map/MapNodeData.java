@@ -149,6 +149,8 @@ public class MapNodeData extends MapData implements NodeData, EventListener
         if ("Id".equals(attribute))
         {
             this.id = value == null ? "" : value;
+            // event is otherwise fired through setLocation() -> setValid()/setInvalid()
+            fireEvent(new Event(MAP_DATA_CHANGED, null));
             return;
         }
         else if ("Coordinate".equals(attribute))

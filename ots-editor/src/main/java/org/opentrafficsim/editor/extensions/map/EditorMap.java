@@ -500,7 +500,7 @@ public final class EditorMap extends JPanel implements EventListener
      * Updates the color of a link based on the link type shown in the map, if the link type show button is selected.
      * @param linkData link data
      */
-    private void updateLinkTypeColor(final MapLinkData linkData)
+    void updateLinkTypeColor(final MapLinkData linkData)
     {
         Renderable2d<?> animation = this.animations.get(linkData.getNode());
         if (animation instanceof LinkAnimation linkAnimation)
@@ -838,12 +838,6 @@ public final class EditorMap extends JPanel implements EventListener
             {
                 add(node);
             }
-            if (node.getPathString().equals(XsdPaths.NODE))
-            {
-                node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                // later as this can be part of a delete-undo that first needs to complete to leave valid nodes
-                SwingUtilities.invokeLater(() -> this.links.keySet().forEach((linkData) -> linkData.nodeCreatedOrIdChanged()));
-            }
         }
         else if (node.getPathString().equals(XsdPaths.POLYLINE_COORDINATE))
         {
@@ -1027,22 +1021,6 @@ public final class EditorMap extends JPanel implements EventListener
             if (isDefinedItem(node))
             {
                 updateDefinedItem(node);
-            }
-            if (node.getPathString().equals(XsdPaths.NODE))
-            {
-                this.links.keySet().forEach((linkData) -> linkData.nodeCreatedOrIdChanged());
-            }
-        }
-        else if ("Type".equals(content[1]))
-        {
-            XsdTreeNode node = (XsdTreeNode) content[0];
-            for (MapLinkData linkData : this.links.keySet())
-            {
-                if (linkData.getNode().equals(node))
-                {
-                    updateLinkTypeColor(linkData);
-                    break;
-                }
             }
         }
         this.updater.update();
@@ -1307,7 +1285,6 @@ public final class EditorMap extends JPanel implements EventListener
         if (node.getPathString().equals(XsdPaths.NODE) || node.getPathString().equals(XsdPaths.CENTROID))
         {
             data = new MapNodeData(this, node, this.editor);
-            node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
             // SwingUtilities.invokeLater(() ->
             // {
             for (MapLinkData linkData : this.links.keySet())
@@ -1320,7 +1297,6 @@ public final class EditorMap extends JPanel implements EventListener
         {
             MapLinkData linkData = new MapLinkData(this, node, this.editor);
             data = linkData;
-            node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
             if (this.networkFlattenerListener != null && !linkData.isConnector())
             {
                 this.networkFlattenerListener.addListener(linkData, ChangeListener.CHANGE_EVENT, ReferenceType.WEAK);
@@ -1367,13 +1343,8 @@ public final class EditorMap extends JPanel implements EventListener
      */
     private void remove(final XsdTreeNode node)
     {
-        if (node.getPathString().equals(XsdPaths.NODE))
-        {
-            node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
         if (node.getPathString().equals(XsdPaths.LINK) || node.getPathString().equals(XsdPaths.CONNECTOR))
         {
-            node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
             Iterator<MapLinkData> it = this.links.keySet().iterator();
             while (it.hasNext())
             {

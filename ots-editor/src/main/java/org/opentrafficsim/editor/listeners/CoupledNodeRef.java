@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.event.EventType;
 import org.djutils.exceptions.Throw;
@@ -13,14 +14,16 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 
 /**
- * Live reference to a node that is coupled by an attribute of an owner node, or that is set explicitly. The reference listens
- * to the owner attribute, evaluator changes, and root node creation and removal events. Listeners registered with
- * {@link #listen} are automatically rebound when the referenced node changes.
+ * Live reference to a node. The node is either coupled through an attribute of an owner node, or is the parent of the owner
+ * node. Attribute-coupled nodes that are default input parameters are resolved to a network element of the given type whose id
+ * they produce. The type is assumed to be a child type of {@link XsdPaths#NETWORK}, for example "Node", "Link" or "Centroid".
+ * While the reference is unresolved, it listens to id changes of network elements of the referenced type, so a node that is
+ * renamed to the referenced id is picked up. Listeners registered with {@link #listen} are automatically rebound when the
+ * referenced node changes.
  * <p>
- * This class can resolve via input parameters to refer to an effective target node, unless the the node is explicitly set.
- * <p>
- * The initial resolution does not invoke the change callback. The callback is invoked with {@code null} when the reference is
- * cleared. Coupled nodes that are default input parameters are resolved through the evaluator to the node they refer to.
+ * The initial resolution does not invoke the change callback as this class is often created during initialization of its owner.
+ * This owner is expected to do a callback after initialization. The callback is invoked with {@code null} when the reference is
+ * cleared, for example when the owner or referenced node is removed.
  * <p>
  * Copyright (c) 2026-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved.<br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -33,84 +36,107 @@ public final class CoupledNodeRef implements AutoCloseable
     /** Subscriptions, including registrations that follow the coupled and resolved nodes. */
     private final RebindableSubscriptions subscriptions = new RebindableSubscriptions();
 
-    /** Root of the tree in which the referenced node lives. */
-    private final XsdTreeNodeRoot root;
+    /** Invoked when the resolved node changes. */
+    private final Consumer<XsdTreeNode> onReferenceChanged;
 
-    /** Owner node of the reference attribute, or {@code null} for an explicit reference. */
+    /** Owner node. */
     private final XsdTreeNode owner;
 
-    /** Attribute of the owner that contains the reference, or {@code null} for an explicit reference. */
+    /** Attribute of the owner that contains the reference, or {@code null} if the parent is referenced. */
     private final String attribute;
+
+    /** Type of the referenced network element, e.g. "Node", "Link" or "Centroid". */
+    private final String referencedType;
 
     /** Evaluator used to resolve default input parameter nodes and observe parameter changes. */
     private final EvalWrapper eval;
 
-    /** Invoked when the resolved node changes. */
-    private final Consumer<XsdTreeNode> onReferenceChanged;
-
-    /** Raw node coupled by the owner attribute, or the explicitly set node. */
+    /** Raw node from which the resolved node is derived. */
     private XsdTreeNode coupledNode;
 
-    /** Resolved node that is exposed by this reference. */
+    /**
+     * Resolved node that is exposed by this reference. This can be different from {@link #coupledNode} as that can point to an
+     * input parameter.
+     */
     private XsdTreeNode resolvedNode;
 
     /** Whether the reference is still resolving its initial node. */
     private boolean initializing = true;
 
+    /** Subscription to id changes of network elements of the referenced type while the reference is unresolved. */
+    private Subscriptions unresolvedIdWatch;
+
     /** Whether this reference has been closed. */
     private boolean closed;
 
     /**
-     * Constructor for a reference to the node coupled by an attribute of an owner node.
+     * Constructor for a reference through an attribute of the owner.
      * @param owner owner node
      * @param attribute reference attribute
+     * @param referencedType type of the referenced network element, e.g. "Node", "Link" or "Centroid"
      * @param eval evaluator for default input parameter expressions and parameter changes
      * @param onReferenceChanged invoked with the new node when the resolved node changes, with {@code null} when cleared
      */
-    public CoupledNodeRef(final XsdTreeNode owner, final String attribute, final EvalWrapper eval,
+    public CoupledNodeRef(final XsdTreeNode owner, final String attribute, final String referencedType, final EvalWrapper eval,
             final Consumer<XsdTreeNode> onReferenceChanged)
     {
-        Throw.whenNull(owner, "owner");
-        Throw.whenNull(attribute, "attribute");
-        Throw.whenNull(eval, "eval");
-        Throw.whenNull(onReferenceChanged, "onReferenceChanged");
-        this.root = owner.getRoot();
-        this.owner = owner;
-        this.attribute = attribute;
-        this.eval = eval;
-        this.onReferenceChanged = onReferenceChanged;
-        initialize();
+        this(owner, attribute, referencedType, eval, onReferenceChanged, false);
     }
 
     /**
-     * Constructor for an explicitly set reference. Use {@link #set(XsdTreeNode)} to set the node.
-     * @param root root of the tree in which the referenced node lives
-     * @param onReferenceChanged invoked with the new node when the node changes, with {@code null} when cleared
+     * Constructor.
+     * @param owner owner node
+     * @param attribute reference attribute, or {@code null} if the parent is referenced
+     * @param referencedType type of the referenced network element, e.g. "Node", "Link" or "Centroid"
+     * @param eval evaluator for default input parameter expressions and parameter changes
+     * @param onReferenceChanged invoked with the new node when the resolved node changes, with {@code null} when cleared
+     * @param parentReference whether the parent of the owner is referenced
      */
-    public CoupledNodeRef(final XsdTreeNodeRoot root, final Consumer<XsdTreeNode> onReferenceChanged)
+    private CoupledNodeRef(final XsdTreeNode owner, final String attribute, final String referencedType, final EvalWrapper eval,
+            final Consumer<XsdTreeNode> onReferenceChanged, final boolean parentReference)
     {
-        Throw.whenNull(root, "root");
+        Throw.whenNull(owner, "owner");
         Throw.whenNull(onReferenceChanged, "onReferenceChanged");
-        this.root = root;
-        this.owner = null;
-        this.attribute = null;
-        this.eval = null;
+        if (!parentReference)
+        {
+            Throw.whenNull(attribute, "attribute");
+            Throw.whenNull(referencedType, "referencedType");
+            Throw.when(referencedType.isEmpty(), IllegalArgumentException.class, "referencedType cannot be empty.");
+            Throw.whenNull(eval, "eval");
+        }
+        this.owner = owner;
+        this.attribute = parentReference ? null : attribute;
+        this.referencedType = parentReference ? null : referencedType;
+        this.eval = parentReference ? null : eval;
         this.onReferenceChanged = onReferenceChanged;
         initialize();
     }
 
     /**
-     * Initializes subscriptions and resolves the initial node. The initial resolution does not invoke the callback.
+     * Creates a reference to the parent of the owner.
+     * @param owner owner node
+     * @param onReferenceChanged invoked with the new node when the parent changes, with {@code null} when cleared
+     * @return reference to the parent of the owner
+     */
+    public static CoupledNodeRef forParent(final XsdTreeNode owner, final Consumer<XsdTreeNode> onReferenceChanged)
+    {
+        return new CoupledNodeRef(owner, null, null, null, onReferenceChanged, true);
+    }
+
+    /**
+     * Registers the subscriptions for the route-dependent and common sources, and resolves the initial node.
      */
     private void initialize()
     {
-        this.subscriptions.add(Subscriptions.created(this.root, (node) -> true, (node) -> refresh()));
-        this.subscriptions.add(Subscriptions.removed(this.root, (node) -> true, this::nodeRemoved));
-        if (this.owner != null)
+        XsdTreeNodeRoot root = this.owner.getRoot();
+        this.subscriptions.add(Subscriptions.removed(root, (node) -> Objects.equals(node, this.owner) || isReferencedNode(node),
+                (node) -> apply(null)));
+        if (this.attribute != null)
         {
+            this.subscriptions.add(Subscriptions.created(root, (node) -> true, (node) -> refresh()));
             this.subscriptions.add(Subscriptions.node(this.owner, (event) ->
             {
-                Object[] content = (Object[]) event.getContent();
+                Object[] content = content(event);
                 if (content.length > 1 && this.attribute.equals(content[1]))
                 {
                     refresh();
@@ -118,6 +144,7 @@ public final class CoupledNodeRef implements AutoCloseable
             }, XsdTreeNode.ATTRIBUTE_CHANGED));
             this.subscriptions.add(Subscriptions.eval(this.eval, () -> refresh()));
         }
+
         this.subscriptions.addRebindable(RebindableSubscriptions.rebindable(() -> this.coupledNode, (event) -> refresh(),
                 XsdTreeNode.ATTRIBUTE_CHANGED));
         this.subscriptions.addRebindable(RebindableSubscriptions.rebindable(this::differentResolvedNode, (event) -> refresh(),
@@ -136,17 +163,6 @@ public final class CoupledNodeRef implements AutoCloseable
     }
 
     /**
-     * Sets the node of an explicitly set reference. Attribute-based references cannot be set.
-     * @param node node, or {@code null} to clear the reference
-     */
-    public void set(final XsdTreeNode node)
-    {
-        checkOpen();
-        Throw.when(this.owner != null, IllegalStateException.class, "Cannot set node on an attribute-based reference.");
-        apply(node);
-    }
-
-    /**
      * Registers a listener on the referenced node. The listener is bound to a later node if the reference changes, and is
      * removed when the returned handle is closed or when this reference is closed.
      * @param type event type
@@ -162,42 +178,6 @@ public final class CoupledNodeRef implements AutoCloseable
     }
 
     /**
-     * Handles removal of a node from the tree.
-     * @param node removed node
-     */
-    private void nodeRemoved(final XsdTreeNode node)
-    {
-        if (this.closed)
-        {
-            return;
-        }
-        if (Objects.equals(node, this.owner) || Objects.equals(node, this.coupledNode)
-                || Objects.equals(node, this.resolvedNode))
-        {
-            apply(null);
-        }
-    }
-
-    /**
-     * Re-resolves the reference. Creation, node and evaluator listeners call this for changes that may affect resolution.
-     */
-    private void refresh()
-    {
-        if (this.closed)
-        {
-            return;
-        }
-        if (this.owner == null)
-        {
-            apply(this.coupledNode);
-        }
-        else
-        {
-            apply(this.owner.getCoupledNodeAttribute(this.attribute).orElse(null));
-        }
-    }
-
-    /**
      * Applies a coupled node, rebinds listeners and notifies the owner when the resolved node changed.
      * @param newCoupledNode new coupled node, or {@code null} to clear the reference
      */
@@ -210,6 +190,7 @@ public final class CoupledNodeRef implements AutoCloseable
         }
         this.coupledNode = newCoupledNode;
         this.resolvedNode = newResolvedNode;
+        updateUnresolvedIdWatch();
         this.subscriptions.rebind();
         if (!this.initializing && !this.closed)
         {
@@ -218,14 +199,16 @@ public final class CoupledNodeRef implements AutoCloseable
     }
 
     /**
-     * Resolves a coupled node. Default input parameter nodes are evaluated to the network node whose id they produce.
+     * Resolves a coupled node to the node that is exposed by this reference. Default input parameter nodes are resolved to the
+     * network element of the referenced type whose id they produce. Other nodes are forwarded.
      * @param coupledNode coupled node, may be {@code null}
      * @return resolved node, or {@code null} if there is none
      */
     @SuppressWarnings("checkstyle:hiddenfield")
     private XsdTreeNode resolve(final XsdTreeNode coupledNode)
     {
-        if (coupledNode == null || !XsdPaths.DEFAULT_INPUT_PARAMETER_STRING.equals(coupledNode.getPathString()))
+        if (coupledNode == null || this.eval == null
+                || !XsdPaths.DEFAULT_INPUT_PARAMETER_STRING.equals(coupledNode.getPathString()))
         {
             return coupledNode;
         }
@@ -247,20 +230,62 @@ public final class CoupledNodeRef implements AutoCloseable
         {
             return null;
         }
-        for (XsdTreeNode child : this.root.getChildren())
+        for (XsdTreeNode networkElement : coupledNode.getRoot().getFirstChild("Network").getChildren())
         {
-            if (child.getPathString().equals(XsdPaths.NETWORK))
+            if (networkElement.isType(this.referencedType) && nodeId.equals(networkElement.getId()))
             {
-                for (XsdTreeNode networkElement : child.getChildren())
-                {
-                    if (networkElement.isType("Node") && nodeId.equals(networkElement.getId()))
-                    {
-                        return networkElement;
-                    }
-                }
+                return networkElement;
             }
         }
         return null;
+    }
+
+    /**
+     * Re-resolves the reference from its source.
+     */
+    private void refresh()
+    {
+        if (this.closed)
+        {
+            return;
+        }
+        apply(this.attribute == null ? this.owner.getParent()
+                : this.owner.getCoupledNodeAttribute(this.attribute).orElse(null));
+    }
+
+    /**
+     * Registers or removes the subscription to id changes of network elements of the referenced type. Such a change can make an
+     * unresolved reference resolve, which is not observed by a listener on the resolved node as there is none.
+     */
+    private void updateUnresolvedIdWatch()
+    {
+        boolean watch = !this.closed && this.attribute != null && this.resolvedNode == null;
+        if (watch && this.unresolvedIdWatch == null)
+        {
+            Subscriptions idWatch = new Subscriptions();
+            idWatch.add(Subscriptions.subtree(this.owner.getRoot().getFirstChild("Network"),
+                    (node) -> node.isType(this.referencedType), this::idChanged, XsdTreeNode.ATTRIBUTE_CHANGED));
+            this.unresolvedIdWatch = idWatch;
+        }
+        else if (!watch && this.unresolvedIdWatch != null)
+        {
+            this.unresolvedIdWatch.close();
+            this.unresolvedIdWatch = null;
+        }
+    }
+
+    /**
+     * Refreshes the reference when the id of a network element of the referenced type changed, as this can make an unresolved
+     * reference resolve.
+     * @param event attribute changed event
+     */
+    private void idChanged(final Event event)
+    {
+        Object[] content = content(event);
+        if (content.length > 1 && "Id".equals(content[1]))
+        {
+            refresh();
+        }
     }
 
     /**
@@ -273,11 +298,35 @@ public final class CoupledNodeRef implements AutoCloseable
     }
 
     /**
+     * Returns whether a removed node is currently used by this reference.
+     * @param node removed node
+     * @return whether the node is coupled or resolved
+     */
+    private boolean isReferencedNode(final XsdTreeNode node)
+    {
+        return Objects.equals(node, this.coupledNode) || Objects.equals(node, this.resolvedNode);
+    }
+
+    /**
      * Checks that this reference can still be used.
      */
     private void checkOpen()
     {
         Throw.when(this.closed, IllegalStateException.class, "CoupledNodeRef has been closed.");
+    }
+
+    /**
+     * Returns the content of an event as an object array.
+     * @param event event
+     * @return event content as an object array
+     */
+    private static Object[] content(final Event event)
+    {
+        Throw.whenNull(event, "event");
+        Object content = event.getContent();
+        Throw.when(!(content instanceof Object[]), IllegalArgumentException.class,
+                "Expected event content as an object array.");
+        return (Object[]) content;
     }
 
     @Override
@@ -288,6 +337,11 @@ public final class CoupledNodeRef implements AutoCloseable
             return;
         }
         this.closed = true;
+        if (this.unresolvedIdWatch != null)
+        {
+            this.unresolvedIdWatch.close();
+            this.unresolvedIdWatch = null;
+        }
         this.subscriptions.close();
     }
 

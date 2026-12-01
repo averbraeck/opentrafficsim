@@ -102,27 +102,30 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
 
             // listen to attribute change, and set potential coupled node for navigation
             XsdTreeNode node = (XsdTreeNode) path.getLastPathComponent();
-            if (this.listening != null)
+            if (node != this.listening)
             {
-                this.listening.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                this.listening.removeListener(this, XsdTreeNode.VALUE_CHANGED);
-            }
-            if (node.isIdentifiable())
-            {
-                this.editor.setCoupledNode(node.getCoupledNodeAttribute("Id").orElse(null), node, null);
-                this.listening = node;
-                this.listening.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-            }
-            else if (node.isEditable())
-            {
-                this.editor.setCoupledNode(node.getCoupledNodeValue().orElse(null), node, null);
-                this.listening = node;
-                this.listening.addListener(this, XsdTreeNode.VALUE_CHANGED);
-            }
-            else
-            {
-                this.editor.setCoupledNode(null, null, null);
-                this.listening = null;
+                if (this.listening != null)
+                {
+                    this.listening.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+                    this.listening.removeListener(this, XsdTreeNode.VALUE_CHANGED);
+                }
+                if (node.isIdentifiable())
+                {
+                    this.editor.setCoupledNode(node.getCoupledNodeAttribute("Id").orElse(null), node, null);
+                    this.listening = node;
+                    this.listening.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+                }
+                else if (node.isEditable())
+                {
+                    this.editor.setCoupledNode(node.getCoupledNodeValue().orElse(null), node, null);
+                    this.listening = node;
+                    this.listening.addListener(this, XsdTreeNode.VALUE_CHANGED);
+                }
+                else
+                {
+                    this.editor.setCoupledNode(null, null, null);
+                    this.listening = null;
+                }
             }
 
             // update status at bottom of screen pertaining to selected cell
