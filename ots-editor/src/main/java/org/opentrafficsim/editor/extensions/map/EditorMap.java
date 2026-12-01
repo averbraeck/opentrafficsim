@@ -1305,10 +1305,6 @@ public final class EditorMap extends JPanel implements EventListener
                 {
                     if (!link.isConnector())
                     {
-                        for (RoadLayoutListener roadLayoutListener : this.roadLayoutListeners.values())
-                        {
-                            roadLayoutListener.removeListener(link, ChangeListener.CHANGE_EVENT);
-                        }
                         if (this.networkFlattenerListener != null)
                         {
                             this.networkFlattenerListener.removeListener(link, ChangeListener.CHANGE_EVENT);

@@ -775,18 +775,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         {
             return;
         }
-        java.util.Map<XsdTreeNode, CseData> cseDataMap = null;
-        if (this.roadLayoutNode != null)
-        {
-            RoadLayoutListener listener = this.roadLayoutListener != null ? this.roadLayoutListener
-                    : getMap().getRoadLayoutListener(this.roadLayoutNode);
-            if (listener == null)
-            {
-                // layout is not available (yet); keep the current animations and try again on the next change
-                return;
-            }
-            cseDataMap = listener.getData();
-        }
         for (Renderable2d<?> renderable : this.crossSectionElements)
         {
             getMap().removeAnimation(renderable);
@@ -794,6 +782,18 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         for (MapStripeData value : this.stripeData.values())
         {
             getMap().getSynchronizableStripes().remove(value);
+        }
+        Map<XsdTreeNode, CseData> cseDataMap = null;
+        if (this.roadLayoutNode != null)
+        {
+            RoadLayoutListener listener = this.roadLayoutListener != null ? this.roadLayoutListener
+                    : getMap().getRoadLayoutListener(this.roadLayoutNode);
+            if (listener == null)
+            {
+                // layout is not available (yet);
+                return;
+            }
+            cseDataMap = listener.getData();
         }
         this.crossSectionElements.clear();
         this.laneData.clear();
