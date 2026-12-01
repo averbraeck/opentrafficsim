@@ -1755,7 +1755,7 @@ public class MapInputListener extends InputListener implements EventListener
             if (layout.getNodeName().equals("RoadLayout"))
             {
                 XsdTreeNode defined = layout.getOptions().stream().map((o) -> o.optionNode())
-                        .filter((n) -> n.getNodeName().equals("Defined")).findFirst().get();
+                        .filter((n) -> n.getNodeName().equals("xsd:sequence")).findFirst().get();
                 layout.setOption(defined);
                 layout = defined;
             }
