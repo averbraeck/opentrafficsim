@@ -7,6 +7,7 @@ import javax.swing.JLabel;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.opentrafficsim.animation.data.util.IconUtil;
+import org.opentrafficsim.editor.EditorSelectionModel.SelectionSnapshot;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 
@@ -55,7 +56,13 @@ public class OdEditor implements EventListener
         if (event.getType().equals(OtsEditor.SELECTION_CHANGED))
         {
             JLabel label = ((JLabel) this.editor.getTab("OD").get());
-            XsdTreeNode node = (XsdTreeNode) event.getContent();
+            SelectionSnapshot selection = (SelectionSnapshot) event.getContent();
+            XsdTreeNode node = selection.selectedNode();
+            if (node == null)
+            {
+                label.setText("od");
+                return;
+            }
             if (node.getPathString().startsWith("Ots.Demand.Od"))
             {
                 label.setText(node.getPathString());

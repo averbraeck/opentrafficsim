@@ -954,7 +954,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                 remove(node);
             }
         }
-        else if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT))
+        else if (XsdPaths.DEFINED_ROADLAYOUT.equals(node.getPathString()))
         {
             if ((boolean) content[1])
             {

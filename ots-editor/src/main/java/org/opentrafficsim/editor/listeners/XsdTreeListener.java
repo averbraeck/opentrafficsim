@@ -20,8 +20,6 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.tree.ExpandVetoException;
 import javax.swing.tree.TreePath;
 
-import org.djutils.event.Event;
-import org.djutils.event.EventListener;
 import org.opentrafficsim.editor.Actions;
 import org.opentrafficsim.editor.AttributesTableModel;
 import org.opentrafficsim.editor.DocumentReader;
@@ -36,10 +34,9 @@ import de.javagl.treetable.JTreeTable;
 /**
  * Listener to the tree table or its underlying tree. This listener:
  * <ul>
- * <li>Sets the coupled node when a coupled Id or value is selected in the tree table.</li>
+ * <li>Publishes selected tree nodes to the canonical {@code EditorSelectionModel}.</li>
  * <li>Sets editor status based on invalid message or description of selected node in tree table.</li>
- * <li>Updates attributes table based on selected cell, after possibly ending editing in the attribute table.</li>
- * <li>Fires SELECTION_CHANGED events when selection is changed in the tree table.</li>
+ * <li>Stops active editing in tree/attributes tables before selection-dependent updates proceed.</li>
  * <li>Prevents choice pop-up for quick double click expanding/collapsing a node with choice.</li>
  * <li>Sets tooltip in tree table when hovering invalid node Id or value field.</li>
  * <li>Shows pop-up for possible values for value restricted Id's or values.</li>
@@ -48,6 +45,9 @@ import de.javagl.treetable.JTreeTable;
  * <li>Shows actions pop-up when richt-clicking a node.</li>
  * <li>Changes the label of the expand/collapse action between collapsed (Expand) or expanded (Collapse) nodes.</li>
  * </ul>
+ * Coupling and cross-view fan-out are handled centrally by {@code EditorSelectionModel}, which keeps coupling live by
+ * listening to selected-node attribute/value changes.
+ * <p>
  * The actions pop-up has key accelerators that are only active with the pop-up menu shown. These accelerators are also defined
  * in {@code XsdTreeKeyListener} such that key combinations perform these actions without the pop-up menu.
  * <p>
@@ -56,7 +56,7 @@ import de.javagl.treetable.JTreeTable;
  * </p>
  * @author Wouter Schakel
  */
-public class XsdTreeListener extends MouseAdapter implements TreeSelectionListener, TreeWillExpandListener, EventListener
+public class XsdTreeListener extends MouseAdapter implements TreeSelectionListener, TreeWillExpandListener
 {
 
     /** Editor. */
@@ -67,9 +67,6 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
 
     /** Attributes table. */
     private final JTable attributesTable;
-
-    /** Node that we are listening to. */
-    private XsdTreeNode listening;
 
     /**
      * Constructor.
@@ -100,33 +97,7 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
             boolean expanded = this.treeTable.getTree().isExpanded(path);
             this.editor.actions().expandOrCollapseNode().putValue(Action.NAME, expanded ? "Collapse" : "Expand");
 
-            // listen to attribute change, and set potential coupled node for navigation
             XsdTreeNode node = (XsdTreeNode) path.getLastPathComponent();
-            if (node != this.listening)
-            {
-                if (this.listening != null)
-                {
-                    this.listening.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                    this.listening.removeListener(this, XsdTreeNode.VALUE_CHANGED);
-                }
-                if (node.isIdentifiable())
-                {
-                    this.editor.setCoupledNode(node.getCoupledNodeAttribute("Id").orElse(null), node, null);
-                    this.listening = node;
-                    this.listening.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                }
-                else if (node.isEditable())
-                {
-                    this.editor.setCoupledNode(node.getCoupledNodeValue().orElse(null), node, null);
-                    this.listening = node;
-                    this.listening.addListener(this, XsdTreeNode.VALUE_CHANGED);
-                }
-                else
-                {
-                    this.editor.setCoupledNode(null, null, null);
-                    this.listening = null;
-                }
-            }
 
             // update status at bottom of screen pertaining to selected cell
             String status = null;
@@ -151,7 +122,7 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
                 this.editor.setStatusLabel(status);
             }
 
-            // cancel possible editing in attributes table, and create new table for selected node
+            // cancel possible editing in attributes table
             CellEditor cellEditor = this.attributesTable.getCellEditor();
             if (cellEditor != null)
             {
@@ -162,32 +133,13 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
             {
                 cellEditor.stopCellEditing();
             }
-            ((AttributesTableModel) this.attributesTable.getModel()).setNode(node);
 
-            // fire selection changed event
-            this.editor.fireEvent(OtsEditor.SELECTION_CHANGED, node);
+            // publish canonical node selection; dependent views (attributes/navigation/extensions) subscribe to this model
+            this.editor.getSelectionModel().setSelectedNode(node);
         }
         else
         {
-            // no selection, clear attributes table
-            ((AttributesTableModel) this.attributesTable.getModel()).setNode(null);
-        }
-    }
-
-    @Override
-    public void notify(final Event event)
-    {
-        if (this.listening == null || ((Object[]) event.getContent())[0] != this.listening)
-        {
-            return;
-        }
-        if (event.getType().equals(XsdTreeNode.ATTRIBUTE_CHANGED) && "Id".equals(((Object[]) event.getContent())[1]))
-        {
-            this.editor.setCoupledNode(this.listening.getCoupledNodeAttribute("Id").orElse(null), this.listening, "Id");
-        }
-        else if (event.getType().equals(XsdTreeNode.VALUE_CHANGED))
-        {
-            this.editor.setCoupledNode(this.listening.getCoupledNodeValue().orElse(null), this.listening, null);
+            this.editor.getSelectionModel().clearSelection();
         }
     }
 
@@ -280,6 +232,11 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
         XsdTreeNode treeNode = this.editor.getTreeNodeAtPoint(e.getPoint());
         if (SwingUtilities.isLeftMouseButton(e))
         {
+            // Fallback for selection-event timing/races: publish clicked node directly as canonical selection.
+            if (treeNode != null)
+            {
+                this.editor.getSelectionModel().setSelectedNode(treeNode);
+            }
             if (e.getClickCount() > 1 && this.treeTable
                     .convertColumnIndexToModel(this.treeTable.columnAtPoint(e.getPoint())) == XsdTreeTableModel.TREE_COLUMN)
             {

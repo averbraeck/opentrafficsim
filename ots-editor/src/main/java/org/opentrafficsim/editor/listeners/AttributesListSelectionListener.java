@@ -4,8 +4,6 @@ import javax.swing.JTable;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
-import org.djutils.event.Event;
-import org.djutils.event.EventListener;
 import org.opentrafficsim.editor.AttributesTableModel;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
@@ -13,8 +11,8 @@ import org.opentrafficsim.editor.XsdTreeNode;
 /**
  * Listener for events when an attribute is selected in the table. This listener:
  * <ul>
- * <li>Sets the coupled node in the editor for navigation.</li>
- * <li>Listens to the node for an attribute change to update the coupled node in the editor.</li>
+ * <li>Translates Swing row selection changes to selected-attribute updates in {@code EditorSelectionModel}.</li>
+ * <li>Does not own node/coupling listeners; coupling updates are centralized in {@code EditorSelectionModel}.</li>
  * </ul>
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
@@ -22,7 +20,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
  * </p>
  * @author Wouter Schakel
  */
-public class AttributesListSelectionListener implements ListSelectionListener, EventListener
+public class AttributesListSelectionListener implements ListSelectionListener
 {
 
     /** Editor. */
@@ -30,12 +28,6 @@ public class AttributesListSelectionListener implements ListSelectionListener, E
 
     /** Table with attributes. */
     private final JTable attributesTable;
-
-    /** Node that we are listening to. */
-    private XsdTreeNode listening;
-
-    /** Attribute of selected row. */
-    private String attribute;
 
     /**
      * Constructor.
@@ -51,32 +43,23 @@ public class AttributesListSelectionListener implements ListSelectionListener, E
     @Override
     public void valueChanged(final ListSelectionEvent e)
     {
+        if (e.getValueIsAdjusting())
+        {
+            return;
+        }
         int index = this.attributesTable.getSelectedRow();
         XsdTreeNode node = ((AttributesTableModel) this.attributesTable.getModel()).getNode();
-        if (index >= 0)
+        if (node == null)
         {
-            this.attribute = node.getAttributeNameByIndex(index);
-            this.editor.setCoupledNode(node.getCoupledNodeAttribute(index).orElse(null), node, this.attribute);
+            return;
         }
-        if (this.listening != null)
+        if (index >= 0 && index < node.attributeCount())
         {
-            this.listening.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+            this.editor.getSelectionModel().setSelectedAttribute(node.getAttributeNameByIndex(index));
         }
-        if (node != null)
+        else
         {
-            node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-        }
-        this.listening = node;
-    }
-
-    @Override
-    public void notify(final Event event)
-    {
-        if (this.attribute != null && this.attribute.equals(((Object[]) event.getContent())[1]))
-        {
-            XsdTreeNode coupled =
-                    this.listening.getCoupledNodeAttribute(this.listening.getAttributeIndexByName(this.attribute)).orElse(null);
-            this.editor.setCoupledNode(coupled, this.listening, this.attribute);
+            this.editor.getSelectionModel().setSelectedAttribute(null);
         }
     }
 

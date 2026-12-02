@@ -102,6 +102,7 @@ import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.editor.DocumentReader.DocumentResource;
+import org.opentrafficsim.editor.EditorSelectionModel.SelectionSnapshot;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.listeners.AttributesKeyListener;
 import org.opentrafficsim.editor.listeners.AttributesListSelectionListener;
@@ -154,8 +155,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             new MetaData("New file", "New file", new ObjectDescriptor("Root", "New root element", XsdTreeNodeRoot.class)));
 
     /** Event when the selection in the tree is changed. */
-    public static final EventType SELECTION_CHANGED = new EventType("SELECTIONCHANGED", new MetaData("Selection",
-            "Selection changed", new ObjectDescriptor("Selected node", "Selected node", XsdTreeNode.class)));
+    public static final EventType SELECTION_CHANGED =
+            new EventType("SELECTIONCHANGED", new MetaData("Selection", "Selection changed",
+                    new ObjectDescriptor("Selection", "Selection snapshot", EditorSelectionModel.SelectionSnapshot.class)));
 
     /** Event when a mouse event took place on a node. */
     public static final EventType MOUSE_EVENT = new EventType("MOUSE_EVENT",
@@ -228,6 +230,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
     /** Model of the table for attributes. */
     private final AttributesTableModel attributesTableModel = new AttributesTableModel();
+
+    /** Canonical selection model for tree/attributes/navigation. */
+    private final EditorSelectionModel selectionModel = new EditorSelectionModel();
 
     /** Status label. */
     private final JLabel statusLabel;
@@ -389,6 +394,14 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         controlsContainer.add(new JLabel("Scenario: "));
         this.scenario = new AppearanceControlComboBox<>();
         this.evalWrapper = new EvalWrapper(this, () -> this.scenario.getItemAt(this.scenario.getSelectedIndex()));
+        this.selectionModel.addListener((event) ->
+        {
+            SelectionSnapshot selection = (SelectionSnapshot) event.getContent();
+            this.navigation.setCoupledNode(selection.coupledNavigationNode(), selection.coupledFromNode(),
+                    selection.coupledFromAttribute());
+            fireEvent(SELECTION_CHANGED, selection);
+        }, EditorSelectionModel.SELECTION_CHANGED);
+        this.attributesTableModel.bindSelectionModel(this.selectionModel);
         this.scenario.addItem(new ScenarioWrapper(null));
         this.scenario.setMinimumSize(new Dimension(50, 22));
         this.scenario.setMaximumSize(new Dimension(250, 22));
@@ -703,6 +716,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     {
         setHighlight(null);
         ((XsdTreeTableModel) this.treeTable.getTree().getModel()).clearSelection();
+        this.selectionModel.clearSelection();
     }
 
     /**
@@ -723,6 +737,12 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     private void show(final XsdTreeNode node, final String attribute, final boolean scroll)
     {
+        if (node == null)
+        {
+            this.selectionModel.clearSelection();
+            this.attributesTable.getSelectionModel().clearSelection();
+            return;
+        }
         Object root = this.treeTable.getTree().getModel().getRoot();
         if (node.getParent() == null && node != root)
         {
@@ -776,11 +796,19 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         {
             this.treeTable.getTree().setSelectionPath(path);
         }
-        this.attributesTableModel.setNode(node.isActive() ? node : null);
-        if (attribute != null)
+        XsdTreeNode selectedNode = node.isActive() || node.isIncluded() ? node : null;
+        this.selectionModel.setSelection(selectedNode, attribute);
+        if (selectedNode != null && attribute != null)
         {
-            int index = node.getAttributeIndexByName(attribute);
-            this.attributesTable.setRowSelectionInterval(index, index);
+            int index = selectedNode.getAttributeIndexByName(attribute);
+            if (index >= 0 && index < this.attributesTable.getRowCount())
+            {
+                this.attributesTable.setRowSelectionInterval(index, index);
+            }
+            else
+            {
+                this.attributesTable.getSelectionModel().clearSelection();
+            }
         }
         else
         {
@@ -801,7 +829,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         if (!Objects.equal(wasRoot, isRoot))
         {
             restoreExpansion(isRoot, new TreePath(isRoot));
-            this.attributesTableModel.setNode(null);
+            this.selectionModel.clearSelection();
+            this.attributesTable.getSelectionModel().clearSelection();
         }
     }
 
@@ -1009,6 +1038,15 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
+     * Returns the canonical editor selection model.
+     * @return canonical editor selection model
+     */
+    public EditorSelectionModel getSelectionModel()
+    {
+        return this.selectionModel;
+    }
+
+    /**
      * Sets whether there are unsaved changes, resulting in a * in the window name, and confirmation pop-ups upon file changes.
      * @param unsavedChanges whether there are unsaved changes.
      */
@@ -1176,7 +1214,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.scenario.removeAllItems();
         this.scenario.addItem(new ScenarioWrapper(null));
         setDefaultProperties();
-        this.attributesTableModel.setNode(null);
+        this.selectionModel.clearSelection();
+        this.attributesTable.getSelectionModel().clearSelection();
 
         // tree table
         XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this::ignoreChanges, this.evalWrapper,
@@ -1236,7 +1275,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         // this listener may cause new undo actions when cells are navigated using the keyboard
         new XsdTreeEditorListener(this, this.treeTable);
 
-        // throws selection events and updates the attributes table
+        // translates tree UI events into canonical selection-model updates
         // this listener will make sure no choice pop-up is presented by a left-click on expand/collapse, even for a choice node
         // this listener makes sure that a choice pop-up can be presented again after a left-click on an expansion/collapse node
         // it also shows the tooltip in tree nodes

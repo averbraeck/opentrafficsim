@@ -47,6 +47,7 @@ import org.djutils.event.reference.ReferenceType;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.base.geometry.OtsGeometryUtil;
 import org.opentrafficsim.base.geometry.OtsShape;
+import org.opentrafficsim.editor.EditorSelectionModel.SelectionSnapshot;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdPaths;
@@ -231,7 +232,12 @@ public class MapInputListener extends InputListener implements EventListener
             {
                 return;
             }
-            XsdTreeNode node = (XsdTreeNode) e.getContent();
+            SelectionSnapshot selection = (SelectionSnapshot) e.getContent();
+            XsdTreeNode node = selection.selectedNode();
+            if (node == null)
+            {
+                return;
+            }
             MapData data = editorMap.getData(node).orElse(null);
             if (data != null && data.isValid() && this.selectionIndicators.size() < 2)
             {

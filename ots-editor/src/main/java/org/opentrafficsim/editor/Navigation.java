@@ -111,6 +111,13 @@ public class Navigation
             Navigation.this.editor.setHighlight(null);
             XsdTreeNode bNode = Navigation.this.backNode.pollLast();
             String bAttribute = Navigation.this.backAttribute.pollLast();
+            // Swing order may cause the queue to be empty with the action still not disabled
+            if (bNode == null)
+            {
+                putValue(NAME, "Go back");
+                setEnabled(false);
+                return;
+            }
             // later to allow setHighlight to take effect through the tree change listeners
             SwingUtilities.invokeLater(() -> Navigation.this.editor.show(bNode, bAttribute));
             if (Navigation.this.backNode.isEmpty())
@@ -147,21 +154,32 @@ public class Navigation
         @Override
         public void actionPerformed(final ActionEvent e)
         {
-            if (Navigation.this.coupledNode != null)
+            XsdTreeNode cNode = Navigation.this.coupledNode;
+            if (cNode != null)
             {
-                Navigation.this.backNode.add(Navigation.this.candidateBackNode);
-                Navigation.this.backAttribute.add(Navigation.this.candidateBackAttribute);
+                if (Navigation.this.candidateBackNode != null)
+                {
+                    Navigation.this.backNode.add(Navigation.this.candidateBackNode);
+                    Navigation.this.backAttribute.add(Navigation.this.candidateBackAttribute);
+                }
                 while (Navigation.this.backNode.size() > Navigation.this.maxNavigate)
                 {
                     Navigation.this.backNode.remove();
                     Navigation.this.backAttribute.remove();
                 }
                 XsdTreeNode back = Navigation.this.backNode.peekLast();
-                Navigation.this.goBackAction.putValue(NAME,
-                        "Go back to " + back.getNodeName() + (back.isIdentifiable() ? " " + back.getId() : ""));
-                Navigation.this.goBackAction.setEnabled(Navigation.this.backNode.peekLast() != null);
+                if (back != null)
+                {
+                    Navigation.this.goBackAction.putValue(NAME,
+                            "Go back to " + back.getNodeName() + (back.isIdentifiable() ? " " + back.getId() : ""));
+                    Navigation.this.goBackAction.setEnabled(true);
+                }
+                else
+                {
+                    Navigation.this.goBackAction.putValue(NAME, "Go back");
+                    Navigation.this.goBackAction.setEnabled(false);
+                }
                 Navigation.this.editor.setHighlight(null);
-                XsdTreeNode cNode = Navigation.this.coupledNode;
                 // later to allow setHighlight to take effect through the tree change listeners
                 SwingUtilities.invokeLater(() -> Navigation.this.editor.show(cNode, null));
             }

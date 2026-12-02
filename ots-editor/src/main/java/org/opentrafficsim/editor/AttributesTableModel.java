@@ -10,6 +10,7 @@ import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.DocumentReader.NodeAnnotation;
+import org.opentrafficsim.editor.EditorSelectionModel.SelectionSnapshot;
 import org.opentrafficsim.swing.gui.OtsSimulationPanel;
 import org.w3c.dom.Node;
 
@@ -51,6 +52,33 @@ public class AttributesTableModel extends AbstractTableModel implements EventLis
     /** The node of which the attributes are displayed. */
     private XsdTreeNode node;
 
+    /** Canonical editor selection model, if bound. */
+    private EditorSelectionModel selectionModel;
+
+    /**
+     * Binds this table model to a canonical editor selection model.
+     * @param selectionModel selection model
+     */
+    @SuppressWarnings("checkstyle:hiddenfield")
+    public void bindSelectionModel(final EditorSelectionModel selectionModel)
+    {
+        if (this.selectionModel == selectionModel)
+        {
+            return;
+        }
+        if (this.selectionModel != null)
+        {
+            this.selectionModel.removeListener(this, EditorSelectionModel.SELECTION_CHANGED);
+        }
+        this.selectionModel = selectionModel;
+        if (this.selectionModel != null)
+        {
+            this.selectionModel.addListener(this, EditorSelectionModel.SELECTION_CHANGED);
+            SelectionSnapshot selection = this.selectionModel.getSelectionSnapshot();
+            setNode(visibleNode(selection.selectedNode()));
+        }
+    }
+
     /**
      * Sets the node of which the attributes are displayed. A previous node, if any, is no longer listened to.
      * @param node node of which the attributes are displayed, may be {@code null}
@@ -78,6 +106,12 @@ public class AttributesTableModel extends AbstractTableModel implements EventLis
     @Override
     public void notify(final Event event)
     {
+        if (event.getType().equals(EditorSelectionModel.SELECTION_CHANGED))
+        {
+            SelectionSnapshot selection = (SelectionSnapshot) event.getContent();
+            setNode(visibleNode(selection.selectedNode()));
+            return;
+        }
         Object[] content = (Object[]) event.getContent();
         if (content[0] != this.node)
         {
@@ -97,7 +131,21 @@ public class AttributesTableModel extends AbstractTableModel implements EventLis
     @Override
     public int getRowCount()
     {
-        return this.node == null || !this.node.isActive() ? 0 : this.node.attributeCount();
+        return this.node == null ? 0 : this.node.attributeCount();
+    }
+
+    /**
+     * Returns the node that should be visible in the attributes table.
+     * @param node selected node
+     * @return node to display, or {@code null}
+     */
+    private static XsdTreeNode visibleNode(final XsdTreeNode node)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+        return node.isActive() || node.isIncluded() ? node : null;
     }
 
     @Override
@@ -163,8 +211,8 @@ public class AttributesTableModel extends AbstractTableModel implements EventLis
     }
 
     /**
-     * Sets an attribute value, optionally bypassing the duplicate-key check. The guarded variant is used while editing,
-     * such that intermediate duplicate values are not applied. An explicit commit may bypass that guard.
+     * Sets an attribute value, optionally bypassing the duplicate-key check. The guarded variant is used while editing, such
+     * that intermediate duplicate values are not applied. An explicit commit may bypass that guard.
      * @param aValue new value
      * @param rowIndex row index
      * @param columnIndex column index
