@@ -4,9 +4,13 @@ import java.util.function.Predicate;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
+import org.djutils.event.reference.ReferenceType;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions.Rebindable;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 
 /**
  * General implementation of node decorators, such as validators and string functions. This class will listen to events of the
@@ -26,6 +30,9 @@ public abstract class AbstractNodeDecorator implements EventListener
     /** Root. */
     private XsdTreeNodeRoot root;
 
+    /** Rebindable for NODE_CREATED events on the current root. */
+    private final Rebindable rootCreatedRebindable;
+
     /**
      * Constructor.
      * @param editor editor.
@@ -34,7 +41,9 @@ public abstract class AbstractNodeDecorator implements EventListener
     public AbstractNodeDecorator(final OtsEditor editor, final Predicate<XsdTreeNode> predicate)
     {
         this.predicate = predicate;
-        editor.addListener(this, OtsEditor.NEW_FILE);
+        this.rootCreatedRebindable =
+                RebindableSubscriptions.rebindable(() -> this.root, this, ReferenceType.STRONG, XsdTreeNodeRoot.NODE_CREATED);
+        Subscriptions.on(editor, OtsEditor.NEW_FILE, this, ReferenceType.STRONG);
     }
 
     /**
@@ -62,7 +71,7 @@ public abstract class AbstractNodeDecorator implements EventListener
         if (event.getType().equals(OtsEditor.NEW_FILE))
         {
             this.root = (XsdTreeNodeRoot) event.getContent();
-            this.root.addListener(this, XsdTreeNodeRoot.NODE_CREATED);
+            this.rootCreatedRebindable.rebind();
         }
         else if (event.getType().equals(XsdTreeNodeRoot.NODE_CREATED))
         {

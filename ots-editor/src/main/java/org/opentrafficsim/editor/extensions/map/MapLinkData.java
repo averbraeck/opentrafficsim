@@ -214,7 +214,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         this.rebindableSubscriptions.addRebindable(
                 RebindableSubscriptions.rebindable(() -> this.definedRoadLayoutNode, this, XsdTreeNode.VALUE_CHANGED));
         this.rebindableSubscriptions.addRebindable(
-                RebindableSubscriptions.rebindable(this::getActiveRoadLayoutListener, this, ChangeListener.CHANGE_EVENT));
+                RebindableSubscriptions.rebindable(this::getActiveRoadLayoutListener, this, SubtreeListener.CHANGE_EVENT));
         addSubscription(Subscriptions.created(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
                 this::addCoordinate));
         addSubscription(Subscriptions.removed(getNode(), (node) -> XsdPaths.POLYLINE_COORDINATE.equals(node.getPathString()),
@@ -429,7 +429,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             }
             return;
         }
-        else if (event.getType().equals(ChangeListener.CHANGE_EVENT))
+        else if (event.getType().equals(SubtreeListener.CHANGE_EVENT))
         {
             XsdTreeNode node = (XsdTreeNode) event.getContent();
             if (node.getNodeName().equals("RoadLayout") || node.getNodeName().equals("DefinedLayout"))
@@ -488,7 +488,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void addCoordinate(final XsdTreeNode node)
     {
-        if (this.shapeListener.shapeNode != null && this.shapeListener.shapeNode.equals(node.getParent()))
+        if (this.shapeListener != null && this.shapeListener.shapeNode != null
+                && this.shapeListener.shapeNode.equals(node.getParent()))
         {
             this.shapeListener.coordinates.put(node,
                     Adapters.parseOrNull(getEval().get(), node.getValueOrDefault(), Point2d.class));
@@ -504,6 +505,10 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void removeCoordinate(final XsdTreeNode node)
     {
+        if (this.shapeListener == null)
+        {
+            return;
+        }
         // this.shapeListener.shapeNode.equals(node.getParent()) does not work as the parent is null after being removed
         // this.shapeListener.coordinates.containsKey() id. as the ordering is incomplete as the node is removed from the parent
         Iterator<XsdTreeNode> it = this.shapeListener.coordinates.keySet().iterator();
@@ -527,6 +532,12 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void setDirtyAndCheckValidity()
     {
+        if (!this.isConnector && this.shapeListener == null)
+        {
+            // Called re-entrantly while the shape listener is still being constructed. The constructor schedules a validity
+            // check after construction, when the shape listener is available.
+            return;
+        }
         this.dirtyGeometry = true;
         this.rebuild.request();
 
@@ -554,7 +565,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         // Node
         XsdTreeNode startNode = this.nodeStart.get().orElse(null);
         XsdTreeNode endNode = this.nodeEnd.get().orElse(null);
-        if (startNode == null || endNode == null || startNode.equals(endNode) || this.shapeListener.shapeNode == null)
+        if (startNode == null || endNode == null || startNode.equals(endNode) || this.shapeListener == null
+                || this.shapeListener.shapeNode == null)
         {
             setInvalid();
             return;
@@ -593,7 +605,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         if (linkNode.getParent() == null || !linkNode.isActive()
                 || (this.isConnector && (this.centroid.get().isEmpty() || this.connectorNode.get().isEmpty()))
                 || (!this.isConnector && (this.nodeStart.get().isEmpty() || this.nodeEnd.get().isEmpty()
-                        || this.shapeListener.shapeNode == null)))
+                        || this.shapeListener == null || this.shapeListener.shapeNode == null)))
         {
             this.dirtyGeometry = false;
             this.dirtyLayout = false;
@@ -657,7 +669,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      * @param point original point
      * @param dir point direction
      * @param offset offset
-     * @return offset poitn
+     * @return offset point
      */
     private DirectedPoint2d getOffsetPoint(final Point2d point, final Direction dir, final Length offset)
     {
@@ -675,7 +687,14 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void setGeometry()
     {
-        this.flattenedDesignLine = this.designLine.toPolyLine(this.shapeListener.getFlattener());
+        if (this.isConnector)
+        {
+            this.flattenedDesignLine = new PolyLine2d(this.pointStart, this.pointEnd);
+        }
+        else
+        {
+            this.flattenedDesignLine = this.designLine.toPolyLine(this.shapeListener.getFlattener());
+        }
         DirectedPoint2d point = this.flattenedDesignLine.getLocationFractionExtended(0.5);
         this.location = new DirectedPoint2d(point.x, point.y, point.dirZ);
         this.absoluteContour =
@@ -725,26 +744,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         if (this.shapeListener != null)
         {
             this.shapeListener.onNetworkFlattenerListenerChanged();
-        }
-    }
-
-    /**
-     * Closes the given subscription, if any, ignoring any exception that closing may throw. Subscriptions are closed during
-     * destruction of the link data, so failures while closing are ignored.
-     * @param subscription subscription to close, may be {@code null}
-     */
-    private void closeSubscription(final AutoCloseable subscription)
-    {
-        if (subscription != null)
-        {
-            try
-            {
-                subscription.close();
-            }
-            catch (final Exception exception)
-            {
-                // ignore exceptions while closing the subscription during destruction
-            }
         }
     }
 
@@ -1124,6 +1123,11 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     public OffsetCurve2d getVirtualDesignLine(final Length startOffset, final Length endOffset)
     {
+        if (!hasShapeNode())
+        {
+            // connector, or shape temporarily unavailable while removed
+            return null;
+        }
         DirectedPoint2d fromPoint = getOffsetPoint(this.pointStart, this.directionStart, startOffset);
         DirectedPoint2d toPoint = getOffsetPoint(this.pointEnd, this.directionEnd, endOffset);
         return this.shapeListener.getContiuousLine(fromPoint, toPoint);
@@ -1292,7 +1296,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     public boolean hasShapeNode()
     {
-        return !this.isConnector && this.shapeListener.shapeNode != null;
+        return !this.isConnector && this.shapeListener != null && this.shapeListener.shapeNode != null;
     }
 
     /**
@@ -1301,7 +1305,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     public XsdTreeNode getShapeNode()
     {
-        return this.shapeListener.shapeNode;
+        return this.shapeListener == null ? null : this.shapeListener.shapeNode;
     }
 
     /**
@@ -1391,17 +1395,17 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         /** Threshold to consider input to be a trivial straight or circle arc. The value is 1/10th of a degree. */
         private static final double ANGLE_TOLERANCE = 2.0 * Math.PI / 3600.0;
 
+        /** Link node. */
+        private final XsdTreeNode linkNode;
+
         /** Node of the shape. */
         private XsdTreeNode shapeNode;
 
-        /** Choice node that selects the active shape. */
-        private final XsdTreeNode shapeChoiceNode;
+        /** Subscriptions to the shape, its availability, and the current shape node. */
+        private final RebindableSubscriptions shapeSubscriptions = new RebindableSubscriptions();
 
-        /** Subscription to option changes on the shape choice node. */
-        private final AutoCloseable shapeChoiceSubscription;
-
-        /** Current subscription to shape node. */
-        private AutoCloseable shapeSubscription;
+        /** Whether a shape refresh is scheduled. */
+        private boolean shapeRefreshPending;
 
         /** Listener to flattener, if locally defined. */
         private FlattenerListener localFattenerListener;
@@ -1446,21 +1450,72 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
 
         /**
          * Constructor.
-         * @param linkNode link node
+         * @param link link node
          */
-        ShapeListener(final XsdTreeNode linkNode)
+        ShapeListener(final XsdTreeNode link)
         {
-            this.shapeChoiceNode = linkNode.getChild(0);
-            this.shapeChoiceSubscription = Subscriptions.node(this.shapeChoiceNode, this, XsdTreeNode.OPTION_CHANGED);
-            this.shapeNode = this.shapeChoiceNode.getOption() == null ? this.shapeChoiceNode : this.shapeChoiceNode.getOption();
-            this.shapeSubscription =
-                    Subscriptions.subtree(this.shapeNode, (e) -> updateShape(), Subscriptions.NODE_EVENT_TYPES);
+            this.linkNode = link;
+            this.shapeNode = findShapeNode();
+            this.shapeSubscriptions.add(Subscriptions.subtree(link, this, XsdTreeNode.OPTION_CHANGED));
+            this.shapeSubscriptions.add(Subscriptions.created(link, this::isShapeNode, (node) ->
+            {
+                this.shapeNode = node;
+                scheduleShapeRefresh();
+            }));
+            this.shapeSubscriptions.addRebindable(RebindableSubscriptions.rebindableSubtree(() -> this.shapeNode,
+                    (event) -> updateShape(), Subscriptions.NODE_EVENT_TYPES));
+            this.shapeSubscriptions.rebind();
+            this.shapeSubscriptions.add(Subscriptions.removed(link, this::isCurrentShapeNode, (node) ->
+            {
+                this.shapeNode = null;
+                this.shapeSubscriptions.rebind();
+                updateShape();
+                scheduleShapeRefresh();
+            }));
             this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(() -> this.localFattenerListener,
-                    (event) -> setDirtyAndCheckValidity(), ChangeListener.CHANGE_EVENT));
+                    (event) -> setDirtyAndCheckValidity(), SubtreeListener.CHANGE_EVENT));
             this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(this::networkFlattenerSource,
-                    (event) -> setDirtyAndCheckValidity(), ChangeListener.CHANGE_EVENT));
+                    (event) -> setDirtyAndCheckValidity(), SubtreeListener.CHANGE_EVENT));
             updateLocalFlattenerListener();
             laterIfNotDestroyed(() -> updateShape());
+        }
+
+        /**
+         * Returns the shape node of the link. The shape node may not be present yet when a link is restored during undo, as
+         * child nodes are restored separately.
+         * @return shape node, or {@code null} if not present
+         */
+        private XsdTreeNode findShapeNode()
+        {
+            for (XsdTreeNode child : this.linkNode.getChildren())
+            {
+                if (child.isActive() && EditorMap.LINK_SHAPES.contains(child.getNodeName()))
+                {
+                    return child;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Returns whether the node is the selected shape node of the link.
+         * @param node node
+         * @return whether the node is the selected shape node of the link
+         */
+        private boolean isShapeNode(final XsdTreeNode node)
+        {
+            return node.getParent() != null && node.getParent().equals(this.linkNode)
+                    && EditorMap.LINK_SHAPES.contains(node.getNodeName()) && this.linkNode.getChildren().contains(node);
+        }
+
+        /**
+         * Returns whether the node is the current shape node.
+         * @param node node
+         * @return whether the node is the current shape node
+         */
+        private boolean isCurrentShapeNode(final XsdTreeNode node)
+        {
+            return node.equals(this.shapeNode);
         }
 
         @Override
@@ -1468,18 +1523,16 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         {
             if (event.getType().equals(XsdTreeNode.OPTION_CHANGED))
             {
-                XsdTreeNode source = (XsdTreeNode) ((Object[]) event.getContent())[0];
                 XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[1];
-                if (isShapeSelectionChange(source, node))
+                if (isShapeSelectionChange(node))
                 {
-                    // Shape selection changed.
-                    closeSubscription(this.shapeSubscription);
+                    // Use the new shape immediately so that consumers see the same shape as the tree. Content-dependent
+                    // work is refreshed later, as during a copy the new shape node does not have its content yet.
                     this.shapeNode = node;
-                    this.shapeSubscription = Subscriptions.subtree(node, (e) -> updateShape(), Subscriptions.NODE_EVENT_TYPES);
-                    updateLocalFlattenerListener();
-                    laterIfNotDestroyed(() -> updateShape());
+                    scheduleShapeRefresh();
                 }
-                else if (node.getParent().equals(this.shapeNode))
+                else if (node != null && this.shapeNode != null && node.getParent() != null
+                        && node.getParent().equals(this.shapeNode))
                 {
                     // clothoid option changed; subtree subscription already observes option values
                     laterIfNotDestroyed(() -> updateShape());
@@ -1495,21 +1548,47 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
 
         /**
          * Returns whether an option-changed event indicates that the active link shape changed.
-         * @param source event source node
          * @param selected selected option node
          * @return whether the active link shape changed
          */
-        private boolean isShapeSelectionChange(final XsdTreeNode source, final XsdTreeNode selected)
+        private boolean isShapeSelectionChange(final XsdTreeNode selected)
         {
-            if (selected == null || selected.equals(this.shapeNode))
+            return selected != null && selected.getParent() != null && selected.getParent().equals(this.linkNode)
+                    && EditorMap.LINK_SHAPES.contains(selected.getNodeName()) && !selected.equals(this.shapeNode);
+        }
+
+        /**
+         * Schedules a refresh of the shape node, so that the new shape node can first be fully copied.
+         */
+        private void scheduleShapeRefresh()
+        {
+            if (this.shapeRefreshPending)
             {
-                return false;
+                return;
             }
-            if (source.equals(this.shapeChoiceNode))
+            this.shapeRefreshPending = true;
+            laterIfNotDestroyed(() ->
             {
-                return true;
+                this.shapeRefreshPending = false;
+                refreshShapeNode();
+            });
+        }
+
+        /**
+         * Refreshes the shape node from the link node. This is required when the shape choice is replaced, for example when a
+         * link is duplicated.
+         */
+        private void refreshShapeNode()
+        {
+            XsdTreeNode node = findShapeNode();
+            if (node == null)
+            {
+                return;
             }
-            return EditorMap.LINK_SHAPES.contains(selected.getNodeName());
+            this.shapeNode = node;
+            this.shapeSubscriptions.rebind();
+            updateLocalFlattenerListener();
+            updateShape();
         }
 
         /**
@@ -1541,9 +1620,9 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 this.localFattenerListener.destroy();
                 this.localFattenerListener = null;
             }
-            if (this.shapeNode.getNodeName().equals(Clothoid.class.getSimpleName())
+            if (this.shapeNode != null && (this.shapeNode.getNodeName().equals(Clothoid.class.getSimpleName())
                     || this.shapeNode.getNodeName().equals(Arc.class.getSimpleName())
-                    || this.shapeNode.getNodeName().equals(Bezier.class.getSimpleName()))
+                    || this.shapeNode.getNodeName().equals(Bezier.class.getSimpleName())))
             {
                 this.localFattenerListener = new FlattenerListener(this.shapeNode.getFirstChild("Flattener"), getEval());
             }
@@ -1578,9 +1657,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
          */
         public void destroy()
         {
-            closeSubscription(this.shapeChoiceSubscription);
-            closeSubscription(this.shapeSubscription);
-            this.shapeSubscription = null;
+            this.shapeSubscriptions.close();
             for (XsdTreeNode coordinateNode : new ArrayList<>(this.coordinates.keySet()))
             {
                 coordinateNode.removeListener(this, XsdTreeNode.VALUE_CHANGED);

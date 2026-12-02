@@ -239,7 +239,7 @@ public class MapInputListener extends InputListener implements EventListener
                 return;
             }
             MapData data = editorMap.getData(node).orElse(null);
-            if (data != null && data.isValid() && this.selectionIndicators.size() < 2)
+            if (data != null && data.isValid() && isAttached(node) && this.selectionIndicators.size() < 2)
             {
                 select(data, false, false, false);
             }
@@ -345,7 +345,7 @@ public class MapInputListener extends InputListener implements EventListener
             {
                 // dragging?
                 List<Draggable<?>> draggablesDatas = locatables.stream().filter(Draggable.class::isInstance)
-                        .<Draggable<?>>map(Draggable.class::cast).toList();
+                        .<Draggable<?>> map(Draggable.class::cast).toList();
                 if (!draggablesDatas.isEmpty())
                 {
                     Point2d world = this.editorMap.getPanel().getRenderableScale().getWorldCoordinates(e.getPoint(),
@@ -1323,7 +1323,15 @@ public class MapInputListener extends InputListener implements EventListener
         // MapData.MAP_DATA_CHANGED
         if (this.selectionIndicators.size() == 1)
         {
-            select(this.selectionIndicators.stream().findFirst().get().getSource().mapData(), false, false, false);
+            MapData mapData = this.selectionIndicators.stream().findFirst().get().getSource().mapData();
+            if (isAttached(mapData.getNode()))
+            {
+                select(mapData, false, false, false);
+            }
+            else
+            {
+                clearAnnotationsForNode(mapData.getNode());
+            }
         }
     }
 
@@ -1522,8 +1530,7 @@ public class MapInputListener extends InputListener implements EventListener
 
     /**
      * Snap point to grid for an action that is not part of a mouse gesture, if snapping is enabled in the settings. The
-     * transient snap state used while dragging or adding may be temporarily inverted with Ctrl and is therefore not
-     * applicable.
+     * transient snap state used while dragging or adding may be temporarily inverted with Ctrl and is therefore not applicable.
      * @param point point to snap
      * @return point snapped to grid
      */
@@ -1631,6 +1638,17 @@ public class MapInputListener extends InputListener implements EventListener
         this.selectionIndicators.clear();
         removeDraggables();
         this.editorMap.update();
+    }
+
+    /**
+     * Returns whether the node is still attached to its parent in the tree. During undo and redo, events can still refer to a
+     * node that has just been detached.
+     * @param node node
+     * @return whether the node is still attached to its parent
+     */
+    private static boolean isAttached(final XsdTreeNode node)
+    {
+        return node.getParent() != null && node.getParent().getChildren().contains(node);
     }
 
     /**

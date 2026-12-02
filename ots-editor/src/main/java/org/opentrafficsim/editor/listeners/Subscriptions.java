@@ -90,6 +90,26 @@ public class Subscriptions implements AutoCloseable
     }
 
     /**
+     * Closes a subscription, ignoring any exception that closing may throw. This is a best effort close.
+     * @param subscription subscription, may be {@code null}
+     */
+    public static void closeQuietly(final AutoCloseable subscription)
+    {
+        if (subscription == null)
+        {
+            return;
+        }
+        try
+        {
+            subscription.close();
+        }
+        catch (final Exception exception)
+        {
+            // ignore exceptions while closing the subscription
+        }
+    }
+
+    /**
      * Creates a subscription to an event producer using weak references.
      * @param source event producer
      * @param eventType event type

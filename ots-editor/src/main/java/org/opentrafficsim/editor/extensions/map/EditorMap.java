@@ -124,8 +124,8 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                     "The network-level flattener listener became available or unavailable."));
 
     /** Event fired when link geometry was recalculated. */
-    static final EventType LINK_GEOMETRY_CHANGED = new EventType("LINK_GEOMETRY_CHANGED",
-            new MetaData("Link geometry changed", "A link recalculated its geometry.",
+    static final EventType LINK_GEOMETRY_CHANGED =
+            new EventType("LINK_GEOMETRY_CHANGED", new MetaData("Link geometry changed", "A link recalculated its geometry.",
                     new ObjectDescriptor("node", "Link node with recalculated geometry.", XsdTreeNode.class)));
 
     /** Name of the map tab in the editor. */
@@ -265,7 +265,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     /** Updates the icon of a road layout on any change below its node. */
     private final EventListener roadLayoutIconListener = (event) ->
     {
-        if (event.getType().equals(ChangeListener.CHANGE_EVENT))
+        if (event.getType().equals(SubtreeListener.CHANGE_EVENT))
         {
             this.dirtyRoadLayoutIcons.add((XsdTreeNode) event.getContent());
             this.roadLayoutUpdate.request();
@@ -1459,7 +1459,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             listener = new RoadLayoutListener(node, this.editor.getEval());
             this.roadLayoutListeners.put(node, listener);
-            listener.addListener(this.roadLayoutIconListener, ChangeListener.CHANGE_EVENT);
+            listener.addListener(this.roadLayoutIconListener, SubtreeListener.CHANGE_EVENT);
         }
         return listener;
     }

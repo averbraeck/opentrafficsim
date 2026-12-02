@@ -3,10 +3,11 @@ package org.opentrafficsim.editor.decoration;
 import java.util.function.Predicate;
 
 import org.djutils.event.Event;
-import org.djutils.event.reference.ReferenceType;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions.Rebindable;
 
 /**
  * General implementation of node decorators, such as validators and string functions, that also need to trigger on removed
@@ -20,6 +21,9 @@ import org.opentrafficsim.editor.XsdTreeNodeRoot;
 public abstract class AbstractNodeDecoratorRemove extends AbstractNodeDecorator
 {
 
+    /** Subscription to NODE_REMOVED on current root. */
+    private Rebindable rootRemovedSubscription;
+
     /**
      * Constructor.
      * @param editor editor.
@@ -28,6 +32,7 @@ public abstract class AbstractNodeDecoratorRemove extends AbstractNodeDecorator
     public AbstractNodeDecoratorRemove(final OtsEditor editor, final Predicate<XsdTreeNode> predicate)
     {
         super(editor, predicate);
+        this.rootRemovedSubscription = RebindableSubscriptions.rebindable(() -> getRoot(), this, XsdTreeNodeRoot.NODE_REMOVED);
     }
 
     @Override
@@ -36,9 +41,8 @@ public abstract class AbstractNodeDecoratorRemove extends AbstractNodeDecorator
         super.notify(event); // NEW_FILE -> NODE_CREATED and NODE_CREATED -> notifyCreated()
         if (event.getType().equals(OtsEditor.NEW_FILE))
         {
-            // NEW_FILE -> NODE_REMOVED
-            XsdTreeNodeRoot root = (XsdTreeNodeRoot) event.getContent();
-            root.addListener(this, XsdTreeNodeRoot.NODE_REMOVED, ReferenceType.WEAK);
+            // super.notify(event); has set new root
+            this.rootRemovedSubscription.rebind();
         }
         else if (event.getType().equals(XsdTreeNodeRoot.NODE_REMOVED))
         {

@@ -13,7 +13,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
  * @author Wouter Schakel
  * @param <T> type of data that listeners require from what the main node represents
  */
-public abstract class DataListener<T> extends ChangeListener
+public abstract class DataListener<T> extends SubtreeListener
 {
 
     /** Flag when change occurred and offsets need to be recalculated. */

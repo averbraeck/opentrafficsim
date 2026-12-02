@@ -8,8 +8,8 @@ import org.opentrafficsim.editor.XsdTreeNode;
 
 /**
  * Sets the Id of a link when it is not defined yet and both NodeStart and NodeEnd are defined. An Id that follows the
- * {@code StartNode-EndNode} pattern is updated immediately when a node changes, including changes caused by coupled
- * node Id updates.
+ * {@code StartNode-EndNode} pattern is updated immediately when a node changes, including changes caused by coupled node Id
+ * updates.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -37,11 +37,6 @@ public class AutomaticLinkId extends AbstractNodeDecoratorAttribute
     protected AutomaticLinkId(final OtsEditor editor, final Predicate<XsdTreeNode> predicate, final String... attributes)
     {
         super(editor, predicate, attributes);
-    }
-
-    @Override
-    public void notifyCreated(final XsdTreeNode node)
-    {
     }
 
     @Override

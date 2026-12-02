@@ -19,6 +19,7 @@ import org.opentrafficsim.base.geometry.OtsShape;
 import org.opentrafficsim.core.geometry.BezierCubic2d;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
+import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapLinkData;
 import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.Draggable;
@@ -61,7 +62,6 @@ final class MapBezierDraggablesHelper
      * @param draggingFunction dragging state function
      * @param registerDraggable callback to register draggables
      */
-    // () -> this.dragging
     static void addBezierDraggables(final EditorMap editorMap, final OtsEditor editor, final MapLinkData linkData,
             final Function<DraggableAnnotation, Boolean> draggingFunction,
             final Consumer<DraggableAnnotation> registerDraggable)
@@ -69,6 +69,12 @@ final class MapBezierDraggablesHelper
         if (linkData.getDesignLine() instanceof Straight2d)
         {
             // cannot change a straight "Bezier"
+            return;
+        }
+        XsdTreeNode shapeNode = linkData.getShapeNode();
+        if (shapeNode == null)
+        {
+            // link is being removed or its shape is not available
             return;
         }
 
@@ -121,13 +127,18 @@ final class MapBezierDraggablesHelper
         // create draggables
         Consumer<Double> valueWriter = (v) ->
         {
+            XsdTreeNode node = linkData.getShapeNode();
+            if (node == null)
+            {
+                return;
+            }
             String value = v == null ? null : DOUBLE_FORMAT.format(v);
-            editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, linkData.getNode().getChild(0), "Shape");
-            linkData.getNode().getChild(0).setAttributeValue("Shape", value);
+            editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, node, "Shape");
+            node.setAttributeValue("Shape", value);
         };
-        DraggableAnnotation draggable1 = addBezierDraggable(linkData, lineSupplier1, valueFunction1, valueWriter,
+        DraggableAnnotation draggable1 = addBezierDraggable(linkData, shapeNode, lineSupplier1, valueFunction1, valueWriter,
                 shapeToFraction, editorMap, registerDraggable);
-        DraggableAnnotation draggable2 = addBezierDraggable(linkData, lineSupplier2, valueFunction2, valueWriter,
+        DraggableAnnotation draggable2 = addBezierDraggable(linkData, shapeNode, lineSupplier2, valueFunction2, valueWriter,
                 shapeToFraction, editorMap, registerDraggable);
 
         // shape prediction line
@@ -152,6 +163,7 @@ final class MapBezierDraggablesHelper
     /**
      * Create Bezier draggable.
      * @param linkData link data
+     * @param shapeNode shape node of the link
      * @param lineSupplier line supplier
      * @param valueFunction value supplier
      * @param valueWriter value writer
@@ -160,16 +172,17 @@ final class MapBezierDraggablesHelper
      * @param registerDraggable callback to register draggables
      * @return draggable
      */
-    private static DraggableAnnotation addBezierDraggable(final MapLinkData linkData, final Supplier<PolyLine2d> lineSupplier,
-            final Function<Point2d, Double> valueFunction, final Consumer<Double> valueWriter,
-            final Function<Double, Double> shapeToFraction, final EditorMap editorMap,
+    private static DraggableAnnotation addBezierDraggable(final MapLinkData linkData, final XsdTreeNode shapeNode,
+            final Supplier<PolyLine2d> lineSupplier, final Function<Point2d, Double> valueFunction,
+            final Consumer<Double> valueWriter, final Function<Double, Double> shapeToFraction, final EditorMap editorMap,
             final Consumer<DraggableAnnotation> registerDraggable)
     {
         Point2d point = lineSupplier.get().getLocationFractionExtended(shapeToFraction.apply(linkData.getBezierShape()));
-        DraggableAnnotation draggable = new DraggableAnnotation(new Draggable<Double>(point, MapInputListener.CIRCLE,
-                p -> lineSupplier.get().closestPointOnPolyLine(p), valueFunction, valueWriter).setDefaultValue(null)
-                        .setNodeAttribute(linkData.getNode().getChild(0), "Shape"),
-                editorMap);
+        DraggableAnnotation draggable =
+                new DraggableAnnotation(
+                        new Draggable<Double>(point, MapInputListener.CIRCLE, p -> lineSupplier.get().closestPointOnPolyLine(p),
+                                valueFunction, valueWriter).setDefaultValue(null).setNodeAttribute(shapeNode, "Shape"),
+                        editorMap);
         registerDraggable.accept(draggable);
         draggable.addHelperAnnotation(
                 new HelperAnnotation(new Helper(linkData.getLocation(), p -> OtsShape.transformLine(lineSupplier.get(), p)),

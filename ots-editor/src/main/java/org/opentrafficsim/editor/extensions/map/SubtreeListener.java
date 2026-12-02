@@ -13,15 +13,16 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.listeners.Subscriptions;
 
 /**
- * Generic implementation to listen to any changes under a node, including its own attributes and activation status. All events
- * are forwarded in to a CHANGE_EVENT. This includes the case where {@link Eval} is updated.
+ * Generic implementation to listen to any changes under a node, including its own attributes and activation status, and
+ * including the creation and removal of nodes. All events are forwarded in to a CHANGE_EVENT. This includes the case where
+ * {@link Eval} is updated.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
  * </p>
  * @author Wouter Schakel
  */
-public class ChangeListener extends LocalEventProducer implements EventListener, EvalListener
+public class SubtreeListener extends LocalEventProducer implements EventListener, EvalListener
 {
 
     /** Event that any change happened to the main node or anything under it. */
@@ -46,7 +47,7 @@ public class ChangeListener extends LocalEventProducer implements EventListener,
      * @param node node of the layout, either in definitions or under a link.
      * @param eval evaluator wrapper.
      */
-    public ChangeListener(final XsdTreeNode node, final EvalWrapper eval)
+    public SubtreeListener(final XsdTreeNode node, final EvalWrapper eval)
     {
         this.node = node;
         this.eval = eval;

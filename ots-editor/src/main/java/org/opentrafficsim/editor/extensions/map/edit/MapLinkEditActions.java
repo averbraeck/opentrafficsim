@@ -347,6 +347,8 @@ final class MapLinkEditActions
         if ((upstreamNodeId + "-" + nodeId).equals(upstreamId))
         {
             Set<String> usedLinkIds = collectLinkIds(upstream.getParent());
+            // The automatic Start-End Id may already have updated this link to the candidate.
+            usedLinkIds.remove(upstream.getId());
             String candidate = upstreamNodeId + "-" + downstreamNodeId;
             if (usedLinkIds.contains(candidate))
             {

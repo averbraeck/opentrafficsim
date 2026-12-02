@@ -20,7 +20,7 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
 {
 
     /** Listener for changes to the traffic light node and its TurnOnRed children. */
-    private final ChangeListener changeListener;
+    private final SubtreeListener changeListener;
 
     /**
      * Constructor.
@@ -31,8 +31,8 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
     public MapTrafficLightData(final EditorMap map, final XsdTreeNode node, final OtsEditor editor)
     {
         super(map, node, editor);
-        this.changeListener = new ChangeListener(node, editor.getEval()); // update on TurnOnRed change to show/hide bulb
-        this.changeListener.addListener(this, ChangeListener.CHANGE_EVENT);
+        this.changeListener = new SubtreeListener(node, editor.getEval()); // update on TurnOnRed change to show/hide bulb
+        this.changeListener.addListener(this, SubtreeListener.CHANGE_EVENT);
     }
 
     @Override
@@ -45,7 +45,7 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
     @Override
     public void notify(final Event event)
     {
-        if (event.getType().equals(ChangeListener.CHANGE_EVENT))
+        if (event.getType().equals(SubtreeListener.CHANGE_EVENT))
         {
             update();
         }

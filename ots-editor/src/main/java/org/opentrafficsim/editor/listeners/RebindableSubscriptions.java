@@ -11,6 +11,7 @@ import org.djutils.event.EventType;
 import org.djutils.event.reference.ReferenceType;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
+import org.opentrafficsim.editor.XsdTreeNode;
 
 /**
  * Extension of {@link Subscriptions} with registrations whose source can change. A {@link Rebindable} keeps its handle while
@@ -93,6 +94,35 @@ public final class RebindableSubscriptions extends Subscriptions
     public static Rebindable rebindable(final Supplier<? extends EventProducer> source, final EventListener listener,
             final ReferenceType referenceType, final EventType... types)
     {
+        return create(source, listener, referenceType, false, types);
+    }
+
+    /**
+     * Creates a rebindable registration that listens within the source subtree, using weak references. This includes the source
+     * node itself and nodes created later within its subtree.
+     * @param source supplier of the current source, may return {@code null} for unbound
+     * @param listener listener
+     * @param types event types
+     * @return rebindable registration
+     */
+    public static Rebindable rebindableSubtree(final Supplier<? extends XsdTreeNode> source, final EventListener listener,
+            final EventType... types)
+    {
+        return create(source, listener, ReferenceType.WEAK, true, types);
+    }
+
+    /**
+     * Validates the arguments and creates a registration.
+     * @param source supplier of the current source, may return {@code null} for unbound
+     * @param listener listener
+     * @param referenceType reference type
+     * @param subtree whether to listen to the subtree of the source
+     * @param types event types
+     * @return rebindable registration
+     */
+    private static Rebindable create(final Supplier<? extends EventProducer> source, final EventListener listener,
+            final ReferenceType referenceType, final boolean subtree, final EventType... types)
+    {
         Throw.whenNull(source, "source");
         Throw.whenNull(listener, "listener");
         Throw.whenNull(referenceType, "referenceType");
@@ -103,27 +133,7 @@ public final class RebindableSubscriptions extends Subscriptions
         {
             Throw.whenNull(type, "eventType");
         }
-        return new Rebindable(source, listener, referenceType, eventTypes);
-    }
-
-    /**
-     * Closes a subscription.
-     * @param subscription subscription to close, may be {@code null}
-     */
-    private static void closeHandle(final AutoCloseable subscription)
-    {
-        if (subscription == null)
-        {
-            return;
-        }
-        try
-        {
-            subscription.close();
-        }
-        catch (Exception exception)
-        {
-            throw new OtsRuntimeException("Unexpected exception while closing subscription.", exception);
-        }
+        return new Rebindable(source, listener, referenceType, subtree, eventTypes);
     }
 
     /**
@@ -148,6 +158,9 @@ public final class RebindableSubscriptions extends Subscriptions
         /** Event types. */
         private final EventType[] types;
 
+        /** Whether to listen within the source subtree. */
+        private final boolean subtree;
+
         /** Current listener registration, or {@code null} when unbound. */
         private AutoCloseable binding;
 
@@ -159,14 +172,16 @@ public final class RebindableSubscriptions extends Subscriptions
          * @param source supplier of the current source
          * @param listener listener
          * @param referenceType reference type
+         * @param subtree whether to listen within the source subtree
          * @param types event types
          */
         private Rebindable(final Supplier<? extends EventProducer> source, final EventListener listener,
-                final ReferenceType referenceType, final EventType[] types)
+                final ReferenceType referenceType, final boolean subtree, final EventType[] types)
         {
             this.source = source;
             this.listener = listener;
             this.referenceType = referenceType;
+            this.subtree = subtree;
             this.types = types;
         }
 
@@ -179,22 +194,26 @@ public final class RebindableSubscriptions extends Subscriptions
             {
                 return;
             }
-            closeHandle(this.binding);
+            Subscriptions.closeQuietly(this.binding);
             this.binding = null;
             EventProducer producer = this.source.get();
             if (producer != null)
             {
-                this.binding = bind(producer);
+                this.binding = this.bind(producer);
             }
         }
 
         /**
-         * Registers the listener on a source.
+         * Registers the listener on a source, either directly or within its subtree.
          * @param producer source
          * @return handle that removes all listener registrations
          */
         private AutoCloseable bind(final EventProducer producer)
         {
+            if (this.subtree)
+            {
+                return Subscriptions.subtree((XsdTreeNode) producer, this.listener, this.types);
+            }
             List<AutoCloseable> handles = new ArrayList<>();
             for (EventType type : this.types)
             {
@@ -240,7 +259,7 @@ public final class RebindableSubscriptions extends Subscriptions
             {
                 this.owner.rebindables.remove(this);
             }
-            closeHandle(this.binding);
+            Subscriptions.closeQuietly(this.binding);
             this.binding = null;
         }
 

@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -13,15 +14,19 @@ import javax.swing.SwingUtilities;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
-import org.djutils.event.reference.ReferenceType;
+import org.djutils.event.EventProducer;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
+import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.OtsEditor;
-import org.opentrafficsim.editor.XsdOption;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
+import org.opentrafficsim.editor.extensions.map.SubtreeListener;
+import org.opentrafficsim.editor.listeners.NodeBinding;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 
 /**
  * Validates that an attribute <i>X</i>, or attribute <i>Id</i> on an element named <i>X</i>, matches any <i>Id</i> of a road
@@ -82,14 +87,8 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     /** Map of validated node to layout node. */
     private final Map<XsdTreeNode, XsdTreeNode> validatingLayout = new LinkedHashMap<>();
 
-    /** Map of validated node with LayoutCoupling LINK_BY_PARENT_ID or LAYOUT_BY_PARENT_ID and their parent Id listeners. */
-    private final Map<XsdTreeNode, EventListener> parentIdListener = new LinkedHashMap<>();
-
-    /** All other validated nodes that may depend on layout id (LINK_ATTRIBUTE, PARENT_IS_LINK or PARENT_PARENT_IS_LINK). */
-    private final Set<XsdTreeNode> nonParentId = new LinkedHashSet<>();
-
-    /** Map of layout node to their respective element id listener. */
-    private final Map<XsdTreeNode, LayoutIdListener> layoutIdListener = new LinkedHashMap<>();
+    /** Per-node owned listener bindings for validated nodes. */
+    private final Map<XsdTreeNode, NodeBinding> nodeBindings = new LinkedHashMap<>();
 
     /** Coupled layout element nodes that are successfully validated to. */
     private final Map<XsdTreeNode, XsdTreeNode> coupledNodes = new LinkedHashMap<>();
@@ -112,6 +111,9 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     /** Boolean supplier with logic on when to ignore validation. */
     private final Supplier<Boolean> ignoreValidation;
 
+    /** Eval. */
+    private final EvalWrapper eval;
+
     /**
      * Constructor.
      * @param editor editor.
@@ -129,6 +131,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         this.layoutCoupling = layoutCoupling;
         this.elementAttribute = attribute;
         this.ignoreValidation = editor::ignoreChanges;
+        this.eval = editor.getEval();
     }
 
     @Override
@@ -139,7 +142,8 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         {
             // node that is validated to a road layout
             node.addAttributeValidator(this.elementAttribute.attributeName, this, this.elementAttribute);
-            node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+            NodeBinding binding = new NodeBinding(node);
+            binding.add(Subscriptions.node(node, this, XsdTreeNode.ATTRIBUTE_CHANGED));
             switch (this.layoutCoupling)
             {
                 case LAYOUT_BY_PARENT_ID:
@@ -153,15 +157,26 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                             update(node);
                         }
                     };
-                    node.getParent().addListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                    this.parentIdListener.put(node, listener);
-                    break;
+                    XsdTreeNode parent = node.getParent();
+                    if (parent != null)
+                    {
+                        binding.add(Subscriptions.node(parent, listener, XsdTreeNode.ATTRIBUTE_CHANGED));
+                    }
                 }
                 default:
-                {
-                    this.nonParentId.add(node);
-                }
+                    // no additional per-node listener needed
             }
+            binding.addRebindable(RebindableSubscriptions.rebindable(() -> this.getCoupledLinkSource(node), (event) ->
+            {
+                final XsdTreeNode source = (XsdTreeNode) event.getContent();
+                this.requestUpdateAllByLink(source);
+            }, SubtreeListener.CHANGE_EVENT));
+            binding.addRebindable(RebindableSubscriptions.rebindable(() -> this.getCoupledLayoutSource(node), (event) ->
+            {
+                final XsdTreeNode source = (XsdTreeNode) event.getContent();
+                this.updateAllByLayout(source);
+            }, SubtreeListener.CHANGE_EVENT));
+            this.nodeBindings.put(node, binding);
             requestUpdate(node); // during creation not all info might be available yet
         }
     }
@@ -173,6 +188,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         if (node.getPathString().endsWith(this.path))
         {
             // node that is validated to a road layout
+            closeNodeBinding(node);
             XsdTreeNode linkNode = this.validatingLink.remove(node);
             if (linkNode != null && this.linkValidatedNodes.containsKey(linkNode))
             {
@@ -185,16 +201,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                 {
                     this.layoutValidatedNodes.get(layoutNode).remove(node);
                 }
-                if (this.layoutIdListener.containsKey(layoutNode))
-                {
-                    this.layoutIdListener.get(layoutNode).nodes.remove(node);
-                }
             }
-            if (this.parentIdListener.containsKey(node))
-            {
-                node.getParent().removeListener(this.parentIdListener.remove(node), XsdTreeNode.ATTRIBUTE_CHANGED);
-            }
-            this.nonParentId.remove(node);
         }
     }
 
@@ -215,23 +222,6 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                 update(node);
             }
         }
-        else if (event.getType().equals(XsdTreeNode.OPTION_CHANGED))
-        {
-            // road layout option in link changed
-            XsdTreeNode linkNode = ((XsdTreeNode) ((Object[]) event.getContent())[0]).getParent();
-            requestUpdateAllByLink(linkNode);
-        }
-        else if (event.getType().equals(XsdTreeNode.VALUE_CHANGED))
-        {
-            // value of defined layout changed
-            XsdTreeNode linkNode = ((XsdTreeNode) ((Object[]) event.getContent())[0]).getParent().getParent();
-            requestUpdateAllByLink(linkNode);
-        }
-        else if (event.getType().equals(XsdTreeNode.ACTIVATION_CHANGED))
-        {
-            // activation of defined layout or link changed
-            requestUpdateAllActive();
-        }
         else
         {
             // Capture NODE_REMOVED of layout (element) before notifyRemoved() as the parent is then null (we can only get it
@@ -249,17 +239,14 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                 {
                     // defined layout
                     requestUpdateAllActive(); // during creation not all info might be available yet
-                    node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                    node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED);
                     return;
                 }
                 XsdTreeNode parent = (XsdTreeNode) content[1];
                 if (parent != null && (parent.getPathString().equals(XsdPaths.ROADLAYOUT)
                         || parent.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT)))
                 {
-                    // parent is layout node, i.e. this node is an element; listen to id change and update
-                    LayoutIdListener listener = this.layoutIdListener.computeIfAbsent(parent, (n) -> new LayoutIdListener());
-                    node.addListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
+                    // parent is layout node, i.e. this node is an element; updates are requested by the rebindables that
+                    // listen to the coupled source of the validated nodes
                     requestUpdateAllByLayout(parent);
                     return;
                 }
@@ -272,17 +259,14 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                 {
                     // defined layout
                     requestUpdateAllActive();
-                    node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
-                    node.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
                     return;
                 }
                 XsdTreeNode parent = (XsdTreeNode) content[1];
                 if (parent != null && (parent.getPathString().equals(XsdPaths.ROADLAYOUT)
                         || parent.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT)))
                 {
-                    // parent is layout node, i.e. this node is an element; un-listen to id change and update
-                    LayoutIdListener listener = this.layoutIdListener.computeIfAbsent(parent, (n) -> new LayoutIdListener());
-                    node.removeListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED);
+                    // parent is layout node, i.e. this node is an element; updates are requested by the rebindables that
+                    // listen to the coupled source of the validated nodes
                     requestUpdateAllByLayout(parent);
                     return;
                 }
@@ -296,18 +280,30 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      */
     private void clear()
     {
+        new ArrayList<>(this.nodeBindings.values()).forEach(Subscriptions::closeQuietly);
         this.linkValidatedNodes.clear();
         this.layoutValidatedNodes.clear();
         this.validatingLink.clear();
         this.validatingLayout.clear();
-        this.parentIdListener.clear();
-        this.nonParentId.clear();
-        this.layoutIdListener.clear();
+        this.nodeBindings.clear();
         this.coupledNodes.clear();
         this.pendingNodes.clear();
         this.pendingLinks.clear();
         this.pendingLayouts.clear();
         this.pendingFullUpdate = false;
+    }
+
+    /**
+     * Closes and removes the per-node listener binding.
+     * @param node validated node
+     */
+    private void closeNodeBinding(final XsdTreeNode node)
+    {
+        NodeBinding binding = this.nodeBindings.remove(node);
+        if (binding != null)
+        {
+            binding.close();
+        }
     }
 
     /**
@@ -436,14 +432,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      */
     private void updateAllActive()
     {
-        for (XsdTreeNode node : new ArrayList<>(this.parentIdListener.keySet())) // update() may change the registrations
-        {
-            if (node.isActive())
-            {
-                update(node);
-            }
-        }
-        for (XsdTreeNode node : new ArrayList<>(this.nonParentId)) // update() may change the registrations
+        for (XsdTreeNode node : new ArrayList<>(this.nodeBindings.keySet())) // update() may change the registrations
         {
             if (node.isActive())
             {
@@ -507,32 +496,12 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         if (linkNode != null && linkNode.getChildCount() > 1)
         {
             this.linkValidatedNodes.computeIfAbsent(linkNode, (n) -> new LinkedHashSet<>()).add(node);
-            for (XsdOption option : linkNode.getChild(1).getOptions()) // 2nd child is RoadLayout/DefinedRoadLayout choice
-            {
-                option.optionNode().addListener(this, XsdTreeNode.OPTION_CHANGED);
-                if (option.optionNode().getNodeName().equals("xsd:sequence"))
-                {
-                    // defined layout
-                    option.optionNode().getChild(0).addListener(this, XsdTreeNode.VALUE_CHANGED); // Defined Layout node
-                    break;
-                }
-            }
         }
         XsdTreeNode formerLayoutNode =
                 layoutNode == null ? this.validatingLayout.remove(node) : this.validatingLayout.put(node, layoutNode);
         if (layoutNode != null)
         {
             this.layoutValidatedNodes.computeIfAbsent(layoutNode, (n) -> new LinkedHashSet<>()).add(node);
-            if (!layoutNode.equals(formerLayoutNode))
-            {
-                LayoutIdListener listener = this.layoutIdListener.computeIfAbsent(layoutNode, (n) -> new LayoutIdListener());
-                listener.nodes.add(node);
-                layoutNode.addListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                for (XsdTreeNode element : layoutNode.getChildren())
-                {
-                    element.addListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
-                }
-            }
         }
 
         // remove node as validated by former link/layout
@@ -543,16 +512,6 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
             {
                 formerLinkNodes.remove(node);
             }
-            for (XsdOption option : formerLinkNode.getChild(1).getOptions()) // 2nd child is RoadLayout/DefinedRoadLayout choice
-            {
-                option.optionNode().removeListener(this, XsdTreeNode.OPTION_CHANGED);
-                if (option.optionNode().getNodeName().equals("xsd:sequence"))
-                {
-                    // defined layout
-                    option.optionNode().getChild(0).removeListener(this, XsdTreeNode.VALUE_CHANGED); // Defined Layout node
-                    break;
-                }
-            }
         }
         if (formerLayoutNode != null && !formerLayoutNode.equals(layoutNode))
         {
@@ -561,18 +520,49 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
             {
                 formerLayoutNodes.remove(node);
             }
-            LayoutIdListener listener = this.layoutIdListener.get(formerLayoutNode);
-            if (listener != null)
-            {
-                listener.nodes.remove(node);
-                formerLayoutNode.removeListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED);
-                for (XsdTreeNode element : formerLayoutNode.getChildren())
-                {
-                    element.removeListener(listener, XsdTreeNode.ATTRIBUTE_CHANGED);
-                }
-            }
         }
         node.invalidate();
+
+        // rebind the listener to the coupled sources if the coupled source of this validated node changed
+        final NodeBinding binding = this.nodeBindings.get(node);
+        if (binding != null && (!Objects.equals(formerLinkNode, linkNode) || !Objects.equals(formerLayoutNode, layoutNode)))
+        {
+            binding.rebind();
+        }
+    }
+
+    /**
+     * Returns the source producer that the coupled link of a validated node listens to, or {@code null} if the validated node
+     * is not (yet) coupled to a road layout through a link.
+     * @param validatedNode validated node
+     * @return source producer of the coupled link, or {@code null}
+     */
+    private EventProducer getCoupledLinkSource(final XsdTreeNode validatedNode)
+    {
+        final XsdTreeNode linkNode = this.validatingLink.get(validatedNode);
+        if (linkNode == null || linkNode.getChildCount() <= 1)
+        {
+            // no road layout is coupled to this link (yet)
+            return null;
+        }
+        return new SubtreeListener(linkNode, this.eval);
+    }
+
+    /**
+     * Returns the source producer that the coupled road layout of a validated node listens to, or {@code null} if the validated
+     * node is not (yet) coupled to a road layout.
+     * @param validatedNode validated node
+     * @return source producer of the coupled road layout, or {@code null}
+     */
+    private EventProducer getCoupledLayoutSource(final XsdTreeNode validatedNode)
+    {
+        final XsdTreeNode layoutNode = this.validatingLayout.get(validatedNode);
+        if (layoutNode == null)
+        {
+            // no road layout is coupled to this validated node (yet)
+            return null;
+        }
+        return new SubtreeListener(layoutNode, this.eval);
     }
 
     /**
@@ -738,59 +728,6 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         RoadLayoutElementAttribute(final String attributeName)
         {
             this.attributeName = attributeName;
-        }
-    }
-
-    /**
-     * Listens to changes of Id in road layout and road layout element. Changes values of coupled elements, or updates all that
-     * maybe should become coupled.
-     */
-    private final class LayoutIdListener implements EventListener
-    {
-        /** Nodes that need to update when the id changes. */
-        private final Set<XsdTreeNode> nodes = new LinkedHashSet<>();
-
-        @Override
-        public void notify(final Event event)
-        {
-            Object[] content = (Object[]) event.getContent();
-            String attribute = (String) content[1];
-            if (attribute.equals("Id"))
-            {
-                XsdTreeNode changedNode = (XsdTreeNode) content[0];
-                String element = changedNode.getNodeName();
-                if (!"RoadLayout".equals(element))
-                {
-                    // element id was changed
-                    for (XsdTreeNode node : new ArrayList<>(this.nodes)) // setting values may change the registrations
-                    {
-                        if (changedNode.equals(getCouplings().get(node)))
-                        {
-                            // change value on node that was coupled to element with the changed id
-                            if (node.hasAttribute(element))
-                            {
-                                CoupledValidator.setAttributeIfNotNull(node, element,
-                                        changedNode.getAttributeValueOrDefault(attribute));
-                            }
-                            else if (node.getNodeName().equals(element) && node.isIdentifiable())
-                            {
-                                CoupledValidator.setAttributeIfNotNull(node, "Id",
-                                        changedNode.getAttributeValueOrDefault(attribute));
-                            }
-                        }
-                    }
-                    // any can now have the right value with new element id
-                    for (XsdTreeNode node : new ArrayList<>(this.nodes))
-                    {
-                        node.invalidate();
-                    }
-                }
-                else
-                {
-                    // road layout id was changed, need to update defined layout in link and all nodes
-                    requestUpdateAllActive();
-                }
-            }
         }
     }
 
