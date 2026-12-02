@@ -47,13 +47,26 @@ public class ChildNodeFinder
     }
 
     /**
-     * Whether the node has given child which is also active.
+     * Whether the node has given child which is also active. Intermediate xsd:sequence, xsd:choice and xsd:all nodes need to be
+     * active as well. A deactivated intermediate node can still contain children that are active, for example after a sequence
+     * is deactivated rather than removed while it was the only selected option of a choice.
      * @param name child name
      * @return whether the node has given child which is also active
      */
     public boolean hasActiveChild(final String name)
     {
-        return hasChild(name) && this.child.isActive();
+        if (!hasChild(name) || !this.child.isActive())
+        {
+            return false;
+        }
+        for (XsdTreeNode node = this.child.getParent(); node != null && !node.equals(this.parent); node = node.getParent())
+        {
+            if (!node.isActive())
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

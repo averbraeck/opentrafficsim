@@ -133,7 +133,7 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
                         else if (finder.hasActiveChild("CenterOffsetStart"))
                         {
                             this.offsetStart = getLength(finder.get());
-                            this.offsetEnd = getLength(node.getFirstChild("CenterOffsetEnd"));
+                            this.offsetEnd = finder.hasActiveChild("CenterOffsetEnd") ? getLength(finder.get()) : null;
                         }
                         else
                         {
@@ -150,8 +150,8 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
                         }
                         else
                         {
-                            this.widthStart = getLength(node.getFirstChild("WidthStart"));
-                            this.widthEnd = getLength(node.getFirstChild("WidthEnd"));
+                            this.widthStart = finder.hasActiveChild("WidthStart") ? getLength(finder.get()) : null;
+                            this.widthEnd = finder.hasActiveChild("WidthEnd") ? getLength(finder.get()) : null;
                         }
                         Length halfWidthStart = this.widthStart.times(0.5);
                         Length halfWidthEnd = this.widthEnd.times(0.5);
