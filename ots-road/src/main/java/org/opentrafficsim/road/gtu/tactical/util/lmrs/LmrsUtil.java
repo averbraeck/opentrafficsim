@@ -77,16 +77,6 @@ public final class LmrsUtil implements LmrsParameters
         }
     };
 
-    /** Parameter key for T. This value might e.g. be set by relaxation, its initialization, and tailgating. */
-    public static final Object T_KEY = new Object()
-    {
-        @Override
-        public String toString()
-        {
-            return "LmrsUtil.T_KEY";
-        }
-    };
-
     /**
      * Do not instantiate.
      */

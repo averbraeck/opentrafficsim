@@ -124,7 +124,7 @@ public interface Tailgating
                 double tNew = rho * tMin.si + (1.0 - rho) * tMax.si;
                 if (tNew < t.si)
                 {
-                    context.getParameters().setClaimedParameter(ParameterTypes.T, Duration.ofSI(tNew), LmrsUtil.T_KEY);
+                    context.getParameters().setClaimedParameter(ParameterTypes.T, Duration.ofSI(tNew), Relaxation.T_KEY);
                 }
                 Tailgating.deviate(context, rho);
             }
