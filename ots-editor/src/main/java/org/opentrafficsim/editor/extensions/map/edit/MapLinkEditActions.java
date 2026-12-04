@@ -9,6 +9,7 @@ import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.Set;
 
+import org.djunits.value.vdouble.scalar.Direction;
 import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.draw.line.PolyLine2d;
 import org.djutils.draw.point.DirectedPoint2d;
@@ -23,8 +24,10 @@ import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapLinkData;
 import org.opentrafficsim.road.network.factory.xml.utils.ParseUtil;
+import org.opentrafficsim.xml.bindings.types.DirectionType;
 import org.opentrafficsim.xml.bindings.types.LengthBeginEndType;
 import org.opentrafficsim.xml.bindings.types.LengthBeginEndType.LengthBeginEnd;
+import org.opentrafficsim.xml.bindings.types.Point2dType;
 
 /**
  * Utility actions for link split and merge operations.
@@ -91,13 +94,14 @@ final class MapLinkEditActions
             return null;
         }
 
-        XsdTreeNode addedNode = MapAdder.addPoint(linkData.getEditor(), editorMap, "(" + split.x + "," + split.y + ")", false,
-                linkData.getNode());
+        String pointValue = Adapters.toValue(Point2d.class, new Point2dType(split));
+        XsdTreeNode addedNode = MapAdder.addPoint(linkData.getEditor(), editorMap, pointValue, false, linkData.getNode());
         if (addedNode == null || addedNode.getId() == null)
         {
             return null;
         }
-        addedNode.setAttributeValue("Direction", Math.toDegrees(split.dirZ) + " deg");
+        String directionValue = Adapters.toValue(Direction.class, new DirectionType(Direction.ofSI(split.dirZ)));
+        addedNode.setAttributeValue("Direction", directionValue);
 
         List<XsdTreeNode> latterCoordinateNodes = new ArrayList<>();
         int formerCoordinateNodes = 0;
@@ -147,6 +151,9 @@ final class MapLinkEditActions
         newLink.setAttributeValue("NodeStart", newNodeId);
         newLink.setAttributeValue("NodeEnd", endId);
         newLink.setId(latterLinkId);
+        // new node was projected to the center line as-is, so no offset at the new node
+        linkNode.setAttributeValue("OffsetEnd", null);
+        newLink.setAttributeValue("OffsetStart", null);
 
         assignSplitChildren(linkNode, newLink, f, len, linkData.getEditor().getEval().get(), latterLinkId);
 
