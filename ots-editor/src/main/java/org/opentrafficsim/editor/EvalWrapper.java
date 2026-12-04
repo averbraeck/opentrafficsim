@@ -43,6 +43,9 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
     /** Whether the evaluator is dirty, i.e. a parameter was added, removed, or changed. */
     private boolean dirty = true;
 
+    /** Whether to suppress a message about an expression being invalid. */
+    private boolean suppressInvalidExpressionMessage = false;
+
     /** Scenario for which the most recent evaluator was returned. */
     private ScenarioWrapper lastScenario;
 
@@ -146,9 +149,14 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
             }
             catch (RuntimeException ex)
             {
-                this.editor.dialogs().showInvalidExpression(ex.getMessage());
+                if (!this.suppressInvalidExpressionMessage)
+                {
+                    this.editor.dialogs().showInvalidExpression(ex.getMessage());
+                    this.suppressInvalidExpressionMessage = true;
+                }
                 return null;
             }
+            this.suppressInvalidExpressionMessage = false;
             this.dirty = false;
         }
         return this.eval;
