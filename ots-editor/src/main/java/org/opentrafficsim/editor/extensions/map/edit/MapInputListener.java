@@ -867,7 +867,13 @@ public class MapInputListener extends InputListener implements EventListener
     private void select(final XsdTreeNode node)
     {
         setHighlight(node);
-        this.editorMap.getData(node).ifPresentOrElse((data) -> select(data, false, true, false), () -> select(node, null));
+        // TreeTableModelAdapter.delayedFireTableDataChanged() uses invokeLater. The highlight change above schedules such an
+        // update, which clears the selection. Select the added element only after those pending updates have been processed.
+        SwingUtilities.invokeLater(() ->
+        {
+            this.editorMap.getData(node).ifPresentOrElse((data) -> select(data, false, true, false),
+                    () -> select(node, null));
+        });
     }
 
     /**
