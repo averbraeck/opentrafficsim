@@ -41,6 +41,12 @@ public class LengthBeginEndAdapter extends ExpressionAdapter<LengthBeginEnd, Len
         return marshalAsExpressionOrValue(value, LengthBeginEndAdapter::marshalValue);
     }
 
+    @Override
+    public String marshal(final LengthBeginEndType value, final int precision)
+    {
+        return marshalAsExpressionOrValue(value, (lbe) -> marshalValue(lbe, precision));
+    }
+
     /**
      * Marshal value (not an expression).
      * @param lbe value.
@@ -49,11 +55,23 @@ public class LengthBeginEndAdapter extends ExpressionAdapter<LengthBeginEnd, Len
      */
     private static String marshalValue(final LengthBeginEnd lbe) throws IllegalArgumentException
     {
+        return marshalValue(lbe, -1);
+    }
+
+    /**
+     * Marshal value (not an expression) using a maximum number of decimals.
+     * @param lbe value.
+     * @param precision maximum number of decimals, or negative to not apply a precision.
+     * @return marshaled value.
+     * @throws IllegalArgumentException when the fraction is out of bounds
+     */
+    private static String marshalValue(final LengthBeginEnd lbe, final int precision) throws IllegalArgumentException
+    {
         if (!lbe.isAbsolute())
         {
             Throw.when(lbe.getFraction() < 0.0 || lbe.getFraction() > 1.0, IllegalArgumentException.class,
                     "fraction must be between 0.0 and 1.0 (inclusive)");
-            return "" + lbe.getFraction();
+            return precision < 0 ? "" + lbe.getFraction() : format(lbe.getFraction(), precision);
         }
 
         // Negative values, including -0.0, not allowed.
@@ -66,7 +84,8 @@ public class LengthBeginEndAdapter extends ExpressionAdapter<LengthBeginEnd, Len
         }
 
         String prefix = lbe.isBegin() ? "" : "END-";
-        return prefix + lbe.getOffset().getInUnit() + " " + lbe.getOffset().getDisplayUnit().getDefaultTextualAbbreviation();
+        String offset = precision < 0 ? "" + lbe.getOffset().getInUnit() : format(lbe.getOffset().getInUnit(), precision);
+        return prefix + offset + " " + lbe.getOffset().getDisplayUnit().getDefaultTextualAbbreviation();
     }
 
 }

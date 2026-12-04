@@ -31,4 +31,10 @@ public class DoubleAdapter extends ExpressionAdapter<Double, DoubleType>
         return new DoubleType(Double.valueOf(field));
     }
 
+    @Override
+    public String marshal(final DoubleType value, final int precision)
+    {
+        return marshalAsExpressionOrValue(value, (d) -> format(d, precision));
+    }
+
 }

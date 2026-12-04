@@ -44,4 +44,12 @@ public class DoublePositiveAdapter extends ExpressionAdapter<Double, DoubleType>
         return super.marshal(value);
     }
 
+    @Override
+    public String marshal(final DoubleType value, final int precision)
+    {
+        Throw.when(!value.isExpression() && value.getValue() <= 0.0, IllegalArgumentException.class,
+                "DoublePositive value %s is negative or 0.", value.getValue());
+        return marshalAsExpressionOrValue(value, (d) -> format(d, precision));
+    }
+
 }

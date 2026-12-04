@@ -45,4 +45,12 @@ public class DoubleUnitIntervalAdapter extends ExpressionAdapter<Double, DoubleT
         return super.marshal(value);
     }
 
+    @Override
+    public String marshal(final DoubleType value, final int precision)
+    {
+        Throw.when(!value.isExpression() && (value.getValue() < 0.0 || value.getValue() > 1.0), IllegalArgumentException.class,
+                "DoubleUnitInterval value %s is not in unit interval.", value.getValue());
+        return marshalAsExpressionOrValue(value, (d) -> format(d, precision));
+    }
+
 }

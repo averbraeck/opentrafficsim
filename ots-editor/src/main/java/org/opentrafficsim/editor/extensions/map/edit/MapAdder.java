@@ -10,8 +10,10 @@ import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdOption;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapNodeData;
+import org.opentrafficsim.xml.bindings.types.BooleanType;
 
 /**
  * Functionality to add elements to the network.
@@ -134,7 +136,7 @@ final class MapAdder
         MapNodeData node = start.isCentroid() ? end : start;
         connector.setAttributeValue("Centroid", centroid.getId());
         connector.setAttributeValue("Node", node.getId());
-        connector.setAttributeValue("Outbound", start.isCentroid() ? "true" : "false");
+        connector.setAttributeValue("Outbound", Adapters.toValue(Boolean.class, new BooleanType(start.isCentroid())));
         if (linkType != null)
         {
             connector.setAttributeValue("Type", linkType);
@@ -307,8 +309,8 @@ final class MapAdder
     }
 
     /**
-     * Generate the first alphabetic Id that is available on the given node. If no Id is found within the configured
-     * number of attempts, a UUID is used as a guaranteed fresh Id.
+     * Generate the first alphabetic Id that is available on the given node. If no Id is found within the configured number of
+     * attempts, a UUID is used as a guaranteed fresh Id.
      * @param node node for which an Id is generated
      * @return available Id
      */

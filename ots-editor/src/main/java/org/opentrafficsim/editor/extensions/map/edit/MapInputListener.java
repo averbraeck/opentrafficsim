@@ -53,6 +53,7 @@ import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapData;
 import org.opentrafficsim.editor.extensions.map.MapLaneBasedObjectData;
@@ -63,6 +64,9 @@ import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.Draggab
 import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.UpdateMode;
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Helper;
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Scaling;
+import org.opentrafficsim.xml.bindings.types.DirectionType;
+import org.opentrafficsim.xml.bindings.types.LengthType;
+import org.opentrafficsim.xml.bindings.types.Point2dType;
 
 import nl.tudelft.simulation.dsol.animation.Locatable;
 import nl.tudelft.simulation.dsol.animation.d2.Renderable2d;
@@ -1429,7 +1433,8 @@ public class MapInputListener extends InputListener implements EventListener
         Function<Point2d, Length> valueFunction = (p) -> Length.ofSI(lateralOffset(p, nodePoint));
         Consumer<Length> valueWriter = (v) ->
         {
-            String value = v == null ? null : this.snap ? GRID_FORMAT.format(v.si) + "m" : v.si + "m";
+            String value = v == null ? null : this.snap ? GRID_FORMAT.format(v.si) + "m"
+                    : Adapters.toValue(Length.class, new LengthType(v), Adapters.PRECISION_LENGTH);
             this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, linkData.getNode(), attribute);
             linkData.getNode().setAttributeValue(attribute, value);
         };
@@ -1470,7 +1475,8 @@ public class MapInputListener extends InputListener implements EventListener
                 (p) -> Direction.ofSI(Math.atan2(p.y - nodeData.getLocation().y, p.x - nodeData.getLocation().x));
         Consumer<Direction> rotationWriter = (v) ->
         {
-            String value = this.snap ? ANGLE_FORMAT.format(Math.toDegrees(v.si)) : Math.toDegrees(v.si) + " deg";
+            String value = v == null ? null : this.snap ? ANGLE_FORMAT.format(Math.toDegrees(v.si))
+                    : Adapters.toValue(Direction.class, new DirectionType(v), Adapters.PRECISION_DIRECTION);
             this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, nodeData.getNode(), "Direction");
             nodeData.getNode().setAttributeValue("Direction", value);
         };
@@ -1515,7 +1521,7 @@ public class MapInputListener extends InputListener implements EventListener
     private String pointToCoordinateString(final Point2d point)
     {
         return this.snap ? "(" + GRID_FORMAT.format(point.x) + "," + GRID_FORMAT.format(point.y) + ")"
-                : "(" + point.x + "," + point.y + ")";
+                : Adapters.toValue(Point2d.class, new Point2dType(point), Adapters.PRECISION_COORDINATE);
     }
 
     /**
@@ -1600,7 +1606,8 @@ public class MapInputListener extends InputListener implements EventListener
         };
         Consumer<Length> positionWriter = (p) ->
         {
-            String value = this.snap ? GRID_FORMAT.format(p.si) + "m" : p.si + "m";
+            String value = p == null ? null : this.snap ? GRID_FORMAT.format(p.si) + "m"
+                    : Adapters.toValue(Length.class, new LengthType(p), Adapters.PRECISION_LENGTH);
             MapInputListener.this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, laneBasedObjectData.getNode(),
                     "Position");
             laneBasedObjectData.getNode().setAttributeValue("Position", value);

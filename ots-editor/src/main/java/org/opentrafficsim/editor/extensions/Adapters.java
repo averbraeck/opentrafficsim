@@ -14,6 +14,7 @@ import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.StripeElement.StripeLateralSync;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.road.network.CrossSectionLink.Priority;
 import org.opentrafficsim.xml.bindings.AngleAdapter;
 import org.opentrafficsim.xml.bindings.ArcDirectionAdapter;
 import org.opentrafficsim.xml.bindings.BooleanAdapter;
@@ -28,6 +29,7 @@ import org.opentrafficsim.xml.bindings.LengthAdapter;
 import org.opentrafficsim.xml.bindings.LengthBeginEndAdapter;
 import org.opentrafficsim.xml.bindings.LinearDensityAdapter;
 import org.opentrafficsim.xml.bindings.Point2dAdapter;
+import org.opentrafficsim.xml.bindings.PriorityAdapter;
 import org.opentrafficsim.xml.bindings.StringAdapter;
 import org.opentrafficsim.xml.bindings.StripeLateralSyncAdapter;
 import org.opentrafficsim.xml.bindings.types.ArcDirectionType.ArcDirection;
@@ -55,6 +57,18 @@ public final class Adapters
     /** Adapter for positive doubles, including 0.0. */
     public static final DoublePositiveInclusiveAdapter DOUBLE_POSITIVE_INCLUSIVE_ADAPTER = new DoublePositiveInclusiveAdapter();
 
+    /** Maximum number of decimals for coordinates written to the editor. */
+    public static final int PRECISION_COORDINATE = 3;
+
+    /** Maximum number of decimals for directions written to the editor. */
+    public static final int PRECISION_DIRECTION = 3;
+
+    /** Maximum number of decimals for lengths and positions written to the editor. */
+    public static final int PRECISION_LENGTH = 3;
+
+    /** Maximum number of decimals for other double values written to the editor. */
+    public static final int PRECISION_DOUBLE = 3;
+
     static
     {
         ADAPTERS.put(Angle.class, new AngleAdapter());
@@ -68,6 +82,7 @@ public final class Adapters
         ADAPTERS.put(LengthBeginEnd.class, new LengthBeginEndAdapter());
         ADAPTERS.put(LinearDensity.class, new LinearDensityAdapter());
         ADAPTERS.put(Point2d.class, new Point2dAdapter());
+        ADAPTERS.put(Priority.class, new PriorityAdapter());
         ADAPTERS.put(String.class, new StringAdapter());
         ADAPTERS.put(StripeLateralSync.class, new StripeLateralSyncAdapter());
     }
@@ -80,8 +95,8 @@ public final class Adapters
 
     /**
      * Returns an adapter for the given class. Adapters are only provided for known classes. This is to limit the number of
-     * adapters in memory, as these are stateless. Adapters are available for: Angle, ArcDirection, Boolean, Direction, Double,
-     * Integer, Length, LinearDensity, Point2d, String, and Stripe.Type.
+     * adapters in memory, as these are stateless. Adapters are available for: Angle, ArcDirection, Boolean, Color, Direction,
+     * Double, Integer, Length, LengthBeginEnd, LinearDensity, Point2d, Priority, String, and StripeLateralSync.
      * @param <T> output type of the adapter.
      * @param <E> expression type of the adapter.
      * @param clazz class of the output type of the adapter.
@@ -91,7 +106,8 @@ public final class Adapters
     public static <T, E extends ExpressionType<T>> ExpressionAdapter<T, E> get(final Class<T> clazz)
     {
         Throw.when(!ADAPTERS.containsKey(clazz), OtsRuntimeException.class,
-                "No adapter for class %s available. Add it in the static code block of MapData or create one directly.");
+                "No adapter for class %s available. Add it in the static code block of Adapters or create one directly.",
+                clazz);
         return (ExpressionAdapter<T, E>) ADAPTERS.get(clazz);
     }
 
@@ -155,6 +171,21 @@ public final class Adapters
     public static <T, E extends ExpressionType<T>> String toValue(final Class<T> clazz, final E value)
     {
         return get(clazz).marshal(value);
+    }
+
+    /**
+     * Returns a {@link String} that can be set as (attribute) value in a {@link XsdTreeNode}, using a maximum number of
+     * decimals.
+     * @param <T> base type
+     * @param <E> expression type
+     * @param clazz class of type
+     * @param value expression value
+     * @param precision maximum number of decimals
+     * @return a {@link String} that can be set as (attribute) value in a {@link XsdTreeNode}
+     */
+    public static <T, E extends ExpressionType<T>> String toValue(final Class<T> clazz, final E value, final int precision)
+    {
+        return get(clazz).marshal(value, precision);
     }
 
 }

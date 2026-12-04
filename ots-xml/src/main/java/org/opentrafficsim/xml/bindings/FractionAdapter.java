@@ -62,4 +62,12 @@ public class FractionAdapter extends ExpressionAdapter<Double, DoubleType>
         return super.marshal(fraction);
     }
 
+    @Override
+    public String marshal(final DoubleType fraction, final int precision) throws IllegalArgumentException
+    {
+        Throw.when(!fraction.isExpression() && fraction.getValue() < 0.0 || fraction.getValue() > 1.0,
+                IllegalArgumentException.class, "fraction must be between 0.0 and 1.0 (inclusive)");
+        return marshalAsExpressionOrValue(fraction, (d) -> format(d, precision));
+    }
+
 }

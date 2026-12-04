@@ -39,4 +39,10 @@ public class Point2dAdapter extends ExpressionAdapter<Point2d, Point2dType>
         return marshalAsExpressionOrValue(point, (p) -> "(" + p.x + ", " + p.y + ")");
     }
 
+    @Override
+    public String marshal(final Point2dType point, final int precision) throws IllegalArgumentException
+    {
+        return marshalAsExpressionOrValue(point, (p) -> "(" + format(p.x, precision) + ", " + format(p.y, precision) + ")");
+    }
+
 }

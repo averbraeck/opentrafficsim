@@ -34,4 +34,12 @@ public abstract class ScalarAdapter<S extends DoubleScalar<?, S>, E extends Expr
                 (s) -> s.getInUnit() + " " + s.getDisplayUnit().getDefaultTextualAbbreviation());
     }
 
+    @Override
+    public String marshal(final E value, final int precision)
+    {
+        Throw.whenNull(value, "value");
+        return marshalAsExpressionOrValue(value,
+                (s) -> format(s.getInUnit(), precision) + " " + s.getDisplayUnit().getDefaultTextualAbbreviation());
+    }
+
 }

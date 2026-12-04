@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Set;
@@ -32,12 +31,20 @@ import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapData;
 import org.opentrafficsim.editor.extensions.map.MapLinkData;
 import org.opentrafficsim.editor.extensions.map.MapVisualizationPanel;
 import org.opentrafficsim.road.network.CrossSectionLink.Priority;
+import org.opentrafficsim.xml.bindings.types.ArcDirectionType;
 import org.opentrafficsim.xml.bindings.types.ArcDirectionType.ArcDirection;
+import org.opentrafficsim.xml.bindings.types.BooleanType;
+import org.opentrafficsim.xml.bindings.types.DirectionType;
+import org.opentrafficsim.xml.bindings.types.DoubleType;
+import org.opentrafficsim.xml.bindings.types.LengthType;
+import org.opentrafficsim.xml.bindings.types.Point2dType;
+import org.opentrafficsim.xml.bindings.types.PriorityType;
 
 /**
  * Functionality regarding context menu actions on map elements, such as aligning elements of the network.
@@ -432,9 +439,10 @@ final class MapContextActions
         {
             data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), null);
         }
-        data.getShapeNode().setAttributeValue("Radius", Math.abs(signedRadius) + "m");
-        data.getShapeNode().setAttributeValue("Direction",
-                signedRadius > 0.0 ? ArcDirection.LEFT.toString() : ArcDirection.RIGHT.toString());
+        data.getShapeNode().setAttributeValue("Radius",
+                Adapters.toValue(Length.class, new LengthType(Length.ofSI(Math.abs(signedRadius))), Adapters.PRECISION_LENGTH));
+        data.getShapeNode().setAttributeValue("Direction", Adapters.toValue(ArcDirection.class,
+                new ArcDirectionType(signedRadius > 0.0 ? ArcDirection.LEFT : ArcDirection.RIGHT)));
         if (alignedDirection != null)
         {
             XsdTreeNode node = keepStart ? data.getEndNode() : data.getStartNode();
@@ -464,7 +472,8 @@ final class MapContextActions
     {
         if (node != null && visited.add(node) && visited.size() < 1000)
         {
-            node.setAttributeValue("Direction", Math.toDegrees(direction.si) + " deg");
+            node.setAttributeValue("Direction",
+                    Adapters.toValue(Direction.class, new DirectionType(direction), Adapters.PRECISION_DIRECTION));
             // this is where auto-fix can cascade through the network, only adjusting node directions and never positions
             autoFixNodeDirectionChanged(map, node, visited);
         }
@@ -526,7 +535,7 @@ final class MapContextActions
             return;
         }
         // no undo, this is always part of another change
-        coordNode.setValue(String.format(Locale.US, "(%f,%f)", projected.x, projected.y));
+        coordNode.setValue(Adapters.toValue(Point2d.class, new Point2dType(projected), Adapters.PRECISION_COORDINATE));
     }
 
     /**
@@ -692,8 +701,8 @@ final class MapContextActions
     private static void flipBezierWeighted(final MapLinkData data)
     {
         data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), "Weighted");
-        data.getShapeNode().setAttributeValue("Weighted",
-                data.getShapeNode().getAttributeValueOrDefault("Weighted").equalsIgnoreCase("true") ? "false" : "true");
+        data.getShapeNode().setAttributeValue("Weighted", Adapters.toValue(Boolean.class,
+                new BooleanType(!data.getShapeNode().getAttributeValueOrDefault("Weighted").equalsIgnoreCase("true"))));
     }
 
     /**
@@ -715,7 +724,8 @@ final class MapContextActions
         }
         double s = optimalBezierShape(fromPoint, toPoint, weighted);
         data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), "Shape");
-        data.getShapeNode().setAttributeValue("Shape", Double.toString(s));
+        data.getShapeNode().setAttributeValue("Shape",
+                Adapters.toValue(Double.class, new DoubleType(s), Adapters.PRECISION_DOUBLE));
     }
 
     /**
@@ -812,7 +822,7 @@ final class MapContextActions
                 dataList.size() == 1 ? dataList.get(0).getNode() : dataList.get(0).getNode().getParent(),
                 dataList.size() == 1 ? "Priority" : null);
         dataList.forEach((data) -> data.getNode().setAttributeValue("Priority",
-                priority.equals(Priority.NONE) ? null : priority.name()));
+                priority.equals(Priority.NONE) ? null : Adapters.toValue(Priority.class, new PriorityType(priority))));
     }
 
 }

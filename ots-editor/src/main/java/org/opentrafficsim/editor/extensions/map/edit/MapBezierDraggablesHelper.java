@@ -1,8 +1,5 @@
 package org.opentrafficsim.editor.extensions.map.edit;
 
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -20,12 +17,14 @@ import org.opentrafficsim.core.geometry.BezierCubic2d;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 import org.opentrafficsim.editor.extensions.map.MapLinkData;
 import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.Draggable;
 import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.UpdateMode;
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Helper;
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Scaling;
+import org.opentrafficsim.xml.bindings.types.DoubleType;
 
 import com.google.common.util.concurrent.AtomicDouble;
 
@@ -44,9 +43,6 @@ final class MapBezierDraggablesHelper
 
     /** Minimum Bezier shape value when dragging. */
     static final double BEZIES_SHAPE_MAX = 2.0;
-
-    /** Format for arbitrary double values. */
-    private static final DecimalFormat DOUBLE_FORMAT = new DecimalFormat("#.###", DecimalFormatSymbols.getInstance(Locale.US));
 
     /** Utility class. */
     private MapBezierDraggablesHelper()
@@ -132,7 +128,7 @@ final class MapBezierDraggablesHelper
             {
                 return;
             }
-            String value = v == null ? null : DOUBLE_FORMAT.format(v);
+            String value = v == null ? null : Adapters.toValue(Double.class, new DoubleType(v), Adapters.PRECISION_DOUBLE);
             editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, node, "Shape");
             node.setAttributeValue("Shape", value);
         };

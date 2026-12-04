@@ -1,5 +1,7 @@
 package org.opentrafficsim.xml.bindings;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.function.Function;
 
 import org.djutils.exceptions.Throw;
@@ -35,6 +37,37 @@ public abstract class ExpressionAdapter<T, E extends ExpressionType<T>> extends 
     public String marshal(final E value)
     {
         return marshalAsExpressionOrValue(value, (t) -> t == null ? "" : t.toString());
+    }
+
+    /**
+     * Marshals the given value using a maximum number of decimals. Expressions are returned unchanged. The default
+     * implementation does not support precision and throws an {@link UnsupportedOperationException}. Adapters for numeric value
+     * types should override this method.
+     * @param value value to marshal.
+     * @param precision maximum number of decimals.
+     * @return marshaled value.
+     * @throws UnsupportedOperationException if this adapter does not support precision.
+     */
+    public String marshal(final E value, final int precision)
+    {
+        throw new UnsupportedOperationException("Marshaling with precision is not supported by " + getClass().getSimpleName());
+    }
+
+    /**
+     * Returns a {@link String} representation of a value with a maximum number of decimals. Trailing zeros are removed and
+     * non-finite values are represented by {@link Double#toString(double)}.
+     * @param value value to format.
+     * @param precision maximum number of decimals.
+     * @return formatted value.
+     */
+    protected static String format(final double value, final int precision)
+    {
+        Throw.when(precision < 0, IllegalArgumentException.class, "Precision may not be negative.");
+        if (!Double.isFinite(value))
+        {
+            return Double.toString(value);
+        }
+        return BigDecimal.valueOf(value).setScale(precision, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     /**
