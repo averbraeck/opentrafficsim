@@ -13,6 +13,7 @@ import org.djutils.eval.Eval;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.StripeElement.StripeLateralSync;
+import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.xml.bindings.AngleAdapter;
 import org.opentrafficsim.xml.bindings.ArcDirectionAdapter;
 import org.opentrafficsim.xml.bindings.BooleanAdapter;
@@ -141,6 +142,19 @@ public final class Adapters
         Throw.whenNull(clazz, "Class may not be null.");
         Throw.whenNull(adapter, "Adapter may not be null.");
         ADAPTERS.put(clazz, adapter);
+    }
+
+    /**
+     * Returns a {@link String} that can be set as (attribute) value in a {@link XsdTreeNode}.
+     * @param <T> base type
+     * @param <E> expression type
+     * @param clazz class of type
+     * @param value expression value
+     * @return a {@link String} that can be set as (attribute) value in a {@link XsdTreeNode}
+     */
+    public static <T, E extends ExpressionType<T>> String toValue(final Class<T> clazz, final E value)
+    {
+        return get(clazz).marshal(value);
     }
 
 }
