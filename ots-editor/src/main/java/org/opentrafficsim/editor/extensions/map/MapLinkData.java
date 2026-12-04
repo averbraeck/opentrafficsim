@@ -257,6 +257,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 XsdTreeNode selected = layout.getOption() == null ? layout : layout.getOption();
                 notify(new Event(XsdTreeNode.OPTION_CHANGED, new Object[] {selected, selected, layout}));
             }
+            getMap().updateLinkTypeColor(this);
             setDirtyAndCheckValidity();
         });
     }
