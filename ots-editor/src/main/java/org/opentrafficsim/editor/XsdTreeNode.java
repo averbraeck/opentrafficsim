@@ -742,32 +742,37 @@ public class XsdTreeNode extends LocalEventProducer
             }
             if (documentResource != null)
             {
-                Document document;
+                XsdTreeNodeRoot root = getRoot();
+                root.startBatch();
                 try
                 {
-                    document = DocumentReader.open(documentResource);
+                    Document document = DocumentReader.open(documentResource);
+                    Node xsdIncludeNode = document.getFirstChild();
+                    String nameXml = xsdIncludeNode.getNodeName().replace("ots:", "");
+                    // Load the include file in to a node with semantics equal to a sibling with the same name. E.g. an include
+                    // with a main <ots:GtuTypes> tag can be loaded by an include next to a GtuTypes node.
+                    for (XsdTreeNode sibling : this.parent.children)
+                    {
+                        if (sibling.isRelevantNode(nameXml))
+                        {
+                            XsdTreeNode child =
+                                    new XsdTreeNode(this, sibling.xsdNode, sibling.hiddenNodes, sibling.referringXsdNode);
+                            child.isIncluded = true;
+                            this.children.add(child);
+                            getRoot().fireEvent(XsdTreeNodeRoot.NODE_CREATED,
+                                    new Object[] {child, child.parent, child.parent.children.indexOf(child)});
+                            child.loadXmlNodes(xsdIncludeNode);
+                            return;
+                        }
+                    }
                 }
                 catch (SAXException | IOException | ParserConfigurationException exception)
                 {
                     return;
                 }
-                Node xsdIncludeNode = document.getFirstChild();
-                String nameXml = xsdIncludeNode.getNodeName().replace("ots:", "");
-                // Load the include file in to a node with semantics equal to a sibling with the same name. E.g. an include with
-                // a main <ots:GtuTypes> tag can be loaded by an include next to a GtuTypes node.
-                for (XsdTreeNode sibling : this.parent.children)
+                finally
                 {
-                    if (sibling.isRelevantNode(nameXml))
-                    {
-                        XsdTreeNode child =
-                                new XsdTreeNode(this, sibling.xsdNode, sibling.hiddenNodes, sibling.referringXsdNode);
-                        child.isIncluded = true;
-                        this.children.add(child);
-                        getRoot().fireEvent(XsdTreeNodeRoot.NODE_CREATED,
-                                new Object[] {child, child.parent, child.parent.children.indexOf(child)});
-                        child.loadXmlNodes(xsdIncludeNode);
-                        return;
-                    }
+                    root.endBatch();
                 }
             }
         }
@@ -1430,8 +1435,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Creates a copy of this node under the given parent, at the given index. The node is inserted and its creation
-     * event is fired before any of its state is copied, so listeners can track all subsequent changes.
+     * Creates a copy of this node under the given parent, at the given index. The node is inserted and its creation event is
+     * fired before any of its state is copied, so listeners can track all subsequent changes.
      * @param newParent parent for the copy.
      * @param index index in the parent at which to insert the visible copy.
      * @return newly created node.
@@ -1458,8 +1463,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Copies the state of this node into an existing node. The target is assumed to be part of the tree already, so
-     * its creation event has been fired and listeners can track the changes made here.
+     * Copies the state of this node into an existing node. The target is assumed to be part of the tree already, so its
+     * creation event has been fired and listeners can track the changes made here.
      * @param copyNode node to copy data in to.
      */
     public void copyInto(final XsdTreeNode copyNode)
@@ -1472,8 +1477,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Creates the structure of a copy, without copying value, attributes or children. Any creation event for the copy,
-     * or for options created as part of its structure, is fired before the other events for those nodes.
+     * Creates the structure of a copy, without copying value, attributes or children. Any creation event for the copy, or for
+     * options created as part of its structure, is fired before the other events for those nodes.
      * @param newParent parent for the copy.
      * @param index index in the parent at which to insert the visible copy.
      * @return newly created visible node.
@@ -1492,8 +1497,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Creates a choice wrapper with options for a copy. The option corresponding to this node is selected and
-     * returned as the visible copy.
+     * Creates a choice wrapper with options for a copy. The option corresponding to this node is selected and returned as the
+     * visible copy.
      * @param newParent parent for the copy.
      * @param index index in the parent at which to insert the selected option.
      * @return visible selected option.
@@ -2200,8 +2205,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Returns whether the given attribute candidate can be set without creating a duplicate key. All keys attached to
-     * the attribute are checked, including composite keys.
+     * Returns whether the given attribute candidate can be set without creating a duplicate key. All keys attached to the
+     * attribute are checked, including composite keys.
      * @param attribute attribute name
      * @param candidate candidate value
      * @return whether the candidate is available on the attribute
@@ -2227,8 +2232,8 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Returns whether the given value candidate can be set without creating a duplicate key. All keys attached to the
-     * value are checked, including composite keys.
+     * Returns whether the given value candidate can be set without creating a duplicate key. All keys attached to the value are
+     * checked, including composite keys.
      * @param candidate candidate value
      * @return whether the candidate is available as value
      */

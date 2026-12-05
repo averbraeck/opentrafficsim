@@ -78,7 +78,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     private final Set<XsdTreeNode> inserted = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** Whether changes should be ignored, e.g. while loading a file. */
-    private final Supplier<Boolean> ignoreChanges;
+    private final IgnoreChanges ignoreChanges;
 
     /** Whether filtering is enabled from the UI. */
     private final Supplier<Boolean> filterEnabled;
@@ -94,8 +94,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      * @param filterEnabled whether row filtering is enabled
      * @param filterText search text supplier used for row filtering
      */
-    protected XsdTreeTableModel(final Document document, final Supplier<Boolean> ignoreChanges,
-            final Supplier<Eval> evalSupplier, final Supplier<Boolean> filterEnabled, final Supplier<String> filterText)
+    protected XsdTreeTableModel(final Document document, final IgnoreChanges ignoreChanges, final Supplier<Eval> evalSupplier,
+            final Supplier<Boolean> filterEnabled, final Supplier<String> filterText)
     {
         super(document == null ? null : new XsdTreeNodeRoot(new Schema(document), ignoreChanges, evalSupplier));
         this.dataStructureRoot = (XsdTreeNodeRoot) this.root; // created in line above, set by super
@@ -184,7 +184,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     @Override
     public void notify(final Event event)
     {
-        if (this.ignoreChanges != null && this.ignoreChanges.get())
+        if (this.ignoreChanges != null && this.ignoreChanges.ignoreChanges())
         {
             return; // bulk changes, e.g. loading a file, are followed by a refresh
         }
@@ -464,7 +464,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             {
                 return;
             }
-            if (this.ignoreChanges != null && this.ignoreChanges.get())
+            if (this.ignoreChanges != null && this.ignoreChanges.ignoreChanges())
             {
                 return;
             }
@@ -813,8 +813,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     }
 
     /**
-     * Sets an Id or value, optionally bypassing the duplicate-key check. The guarded variant is used while editing,
-     * such that intermediate duplicate values are not applied. An explicit commit may bypass that guard.
+     * Sets an Id or value, optionally bypassing the duplicate-key check. The guarded variant is used while editing, such that
+     * intermediate duplicate values are not applied. An explicit commit may bypass that guard.
      * @param aValue new value
      * @param node node on which the value is set
      * @param column column index

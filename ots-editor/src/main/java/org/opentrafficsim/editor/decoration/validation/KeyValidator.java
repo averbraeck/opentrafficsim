@@ -61,8 +61,8 @@ public class KeyValidator extends XPathValidator implements EventListener
     }
 
     /**
-     * Returns whether the candidate can be set on the given attribute without creating a duplicate key. Other fields of
-     * a composite key are taken from their current values.
+     * Returns whether the candidate can be set on the given attribute without creating a duplicate key. Other fields of a
+     * composite key are taken from their current values.
      * @param node node on which the attribute is set
      * @param attribute attribute name
      * @param candidate parsed candidate value, may be {@code null}
@@ -80,8 +80,8 @@ public class KeyValidator extends XPathValidator implements EventListener
     }
 
     /**
-     * Returns whether the candidate can be set as the value of the given node without creating a duplicate key. Other
-     * fields of a composite key are taken from their current values.
+     * Returns whether the candidate can be set as the value of the given node without creating a duplicate key. Other fields of
+     * a composite key are taken from their current values.
      * @param node node on which the value is set
      * @param candidate parsed candidate value, may be {@code null}
      * @return whether the candidate is available
@@ -329,8 +329,8 @@ public class KeyValidator extends XPathValidator implements EventListener
     }
 
     /**
-     * Update value in nodes that refer with xsd:keyref to a value that was changed. A value only reaches the model when
-     * it is valid, or when it is explicitly committed, so coupled keyrefs follow the actual value in both cases.
+     * Update value in nodes that refer with xsd:keyref to a value that was changed. A value only reaches the model when it is
+     * valid, or when it is explicitly committed, so coupled keyrefs follow the actual value in both cases.
      * @param node node on which the value was changed
      * @param fieldIndex index of field that was changed
      * @param newValue new value
@@ -377,6 +377,10 @@ public class KeyValidator extends XPathValidator implements EventListener
      */
     private void invalidateAllDependent()
     {
+        if (ignoreValidation())
+        {
+            return;
+        }
         this.listeningKeyrefValidators.forEach((validator) -> validator.invalidateKeyrefNodes());
     }
 

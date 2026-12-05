@@ -265,7 +265,30 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     private Undo undo;
 
     /** Whether to disregard changes during loading. */
-    private boolean ignoreChanges = false;
+    private IgnoreChanges ignoreChanges = new IgnoreChanges()
+    {
+        /** Ignore changes. */
+        private boolean ignoreChanges;
+
+        @Override
+        public void startBatch()
+        {
+            this.ignoreChanges = true;
+        }
+
+        @Override
+        public void endBatch()
+        {
+            this.ignoreChanges = false;
+            invalidateAndRepaint();
+        }
+
+        @Override
+        public boolean ignoreChanges()
+        {
+            return this.ignoreChanges;
+        }
+    };
 
     /** Whether updates of XsdTreeNode.expanded from tree events are temporarily suppressed. */
     private boolean suppressExpansionStateUpdates = false;
@@ -416,7 +439,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         setTreeUI();
 
         // empty tree table
-        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this::ignoreChanges, this.evalWrapper,
+        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this.ignoreChanges, this.evalWrapper,
                 this.searchToggle::isSelected, this.search::getText);
         this.treeTable = new AppearanceControlTreeTable(emptyModel);
         emptyModel.setTreeTable(this.treeTable);
@@ -1052,7 +1075,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public void setUnsavedChanges(final boolean unsavedChanges)
     {
-        if (this.ignoreChanges)
+        if (this.ignoreChanges.ignoreChanges())
         {
             return;
         }
@@ -1218,7 +1241,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.attributesTable.getSelectionModel().clearSelection();
 
         // tree table
-        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this::ignoreChanges, this.evalWrapper,
+        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this.ignoreChanges, this.evalWrapper,
                 this.searchToggle::isSelected, this.search::getText);
         this.treeTable = new AppearanceControlTreeTable(treeModel);
         treeModel.setTreeTable(this.treeTable);
@@ -1972,7 +1995,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public boolean ignoreChanges()
     {
-        return this.ignoreChanges;
+        return this.ignoreChanges.ignoreChanges();
     }
 
     /**
@@ -2031,7 +2054,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             Document document = DocumentReader.open(documentResource);
             this.undo.setIgnoreChanges(true);
             this.evalWrapper.setIgnoreEval(true);
-            this.ignoreChanges = true;
+            this.ignoreChanges.startBatch();
             initializeTree();
             // load main tag xml properties that are outside of XML OTS specification, so they can remain in a saved file
             NamedNodeMap attributes = document.getFirstChild().getAttributes();
@@ -2054,7 +2077,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             root.loadXmlNodes(document.getFirstChild());
             // Stop ignoring changes before the evaluator notifies its listeners, so that keyref validation (and coupling) is
             // no longer suppressed when references re-resolve as a result of that notification.
-            this.ignoreChanges = false;
+            this.ignoreChanges.endBatch();
             this.evalWrapper.setIgnoreEval(false);
             this.undo.clear();
             setUnsavedChanges(false);
@@ -2067,7 +2090,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
         catch (SAXException | IOException | ParserConfigurationException exception)
         {
-            this.ignoreChanges = false;
+            this.ignoreChanges.endBatch();
             this.evalWrapper.setIgnoreEval(false);
             SwingUtilities.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
             return false;

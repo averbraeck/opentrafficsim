@@ -77,7 +77,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     private URI baseUri;
 
     /** Whether validation should be ignored for the entire tree. */
-    private final Supplier<Boolean> ignoreChanges;
+    private final IgnoreChanges ignoreChanges;
 
     /** Eval supplier. */
     private final Supplier<Eval> evalSupplier;
@@ -88,7 +88,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
      * @param ignoreChanges whether to ignore changes
      * @param evalSupplier eval supplier
      */
-    public XsdTreeNodeRoot(final Schema schema, final Supplier<Boolean> ignoreChanges, final Supplier<Eval> evalSupplier)
+    public XsdTreeNodeRoot(final Schema schema, final IgnoreChanges ignoreChanges, final Supplier<Eval> evalSupplier)
     {
         super(schema);
         this.ignoreChanges = ignoreChanges;
@@ -156,6 +156,22 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     }
 
     /**
+     * Start batch work during which changes and validation are ignored.
+     */
+    public void startBatch()
+    {
+        this.ignoreChanges.startBatch();
+    }
+
+    /**
+     * End batch work during which changes and validation are ignored.
+     */
+    protected void endBatch()
+    {
+        this.ignoreChanges.endBatch();
+    }
+
+    /**
      * {@inheritDoc} Overridden to throw events on existing nodes to the listener.
      */
     @Override
@@ -187,13 +203,13 @@ public class XsdTreeNodeRoot extends XsdTreeNode
         for (Entry<String, Node> entry : schema.keys().entrySet())
         {
             String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-            keys.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges));
+            keys.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges::ignoreChanges));
         }
         Set<KeyValidator> uniques = new LinkedHashSet<>();
         for (Entry<String, Node> entry : schema.uniques().entrySet())
         {
             String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-            uniques.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges));
+            uniques.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges::ignoreChanges));
         }
         Set<KeyrefValidator> keyrefs = new LinkedHashSet<>();
         for (Entry<String, Node> entry : schema.keyrefs().entrySet())
@@ -204,7 +220,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
                 if (key.getKeyName().equals(keyName))
                 {
                     String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, key, this, this.ignoreChanges));
+                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, key, this, this.ignoreChanges::ignoreChanges));
                     break;
                 }
             }
@@ -213,7 +229,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
                 if (unique.getKeyName().equals(keyName))
                 {
                     String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, unique, this, this.ignoreChanges));
+                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, unique, this, this.ignoreChanges::ignoreChanges));
                     break;
                 }
             }
