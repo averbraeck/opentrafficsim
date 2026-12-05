@@ -1200,12 +1200,14 @@ public class MapInputListener extends InputListener implements EventListener
                 select(data.get(), i++ > 0, false, false);
             }
         }
+        XsdTreeNode highlight = this.editor.getHighlight();
         if (i == 1)
         {
             setHighlight(lastSelected);
         }
-        else if (this.editor.getHighlight() != null && i > 1)
+        else if (highlight != null && (i > 1 || !(highlight.isActive() || highlight.isIncluded())))
         {
+            // A removed or deactivated node, e.g. after undoing its creation, can no longer be the root of the tree view.
             setHighlight(null);
         }
     }

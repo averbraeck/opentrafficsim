@@ -351,6 +351,49 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             // A cleared selection does not change the structure of the visible tree, so there is nothing to fire.
             return;
         }
+        if (selected.choice == selected)
+        {
+            // The selection reverted to the choice node itself, which represents that no option is selected. This occurs
+            // when, for example, an add is undone. The choice node is either an already shown placeholder, or a temporary
+            // wrapper that is removed by the undo of its creation event. The previously selected option is removed from
+            // the view, at the index that the choice node has taken over in the parent.
+            XsdTreeNode parent = selected.getParent();
+            if (parent == null || !parent.isActive())
+            {
+                this.inserted.remove(previous);
+                return;
+            }
+            Object[] parentPath = pathTo(parent);
+            if (parentPath == null)
+            {
+                this.inserted.remove(previous);
+                return;
+            }
+            if (isDescendantOrSelf(previous, this.selectedNode))
+            {
+                this.selectedNode = parent;
+            }
+            if (previous != null && this.inserted.remove(previous))
+            {
+                int index = visibleChildren(parent).indexOf(selected);
+                try
+                {
+                    if (index >= 0)
+                    {
+                        fireTreeNodesRemoved(this, parentPath, new int[] {index}, new Object[] {previous});
+                    }
+                    else
+                    {
+                        fireTreeStructureChanged(this, parentPath, null, null);
+                    }
+                }
+                catch (IndexOutOfBoundsException ex)
+                {
+                    fireTreeStructureChanged(this, parentPath, null, null);
+                }
+            }
+            return;
+        }
         if (option != selected)
         {
             return;
