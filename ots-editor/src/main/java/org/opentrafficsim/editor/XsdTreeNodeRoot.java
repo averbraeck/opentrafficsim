@@ -2,7 +2,11 @@ package org.opentrafficsim.editor;
 
 import java.net.URI;
 import java.rmi.RemoteException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
@@ -235,30 +239,45 @@ public class XsdTreeNodeRoot extends XsdTreeNode
             }
         }
 
+        /*
+         * A cache is created that stores a list of relevant listeners per path string. Whether a validator actually attaches to
+         * a node
+         */
+        List<XPathValidator> all = new ArrayList<>(keys.size() + keyrefs.size() + uniques.size());
+        all.addAll(keys);
+        all.addAll(keyrefs);
+        all.addAll(uniques);
+        Map<String, List<XPathValidator>> relevantPerPath = new HashMap<>();
+
         EventListener listener = new EventListener()
         {
             @Override
             public void notify(final Event event)
             {
-                // loop keys, keyrefs and uniques to add or remove the node (key, keyref or unique determines node relevance).
-                int iteration = 0;
-                Set<? extends XPathValidator> keysIteration = keys;
                 XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
-                while (iteration < 3)
+                List<XPathValidator> relevant = relevantPerPath.computeIfAbsent(node.getPathString(), (path) ->
                 {
-                    for (XPathValidator key : keysIteration)
+                    List<XPathValidator> list = new ArrayList<>();
+                    for (XPathValidator validator : all)
                     {
-                        if (event.getType().equals(NODE_CREATED))
+                        if (validator.isRelevantPath(path))
                         {
-                            key.addNode(node);
-                        }
-                        else
-                        {
-                            key.removeNode(node);
+                            list.add(validator);
                         }
                     }
-                    keysIteration = iteration == 0 ? keyrefs : uniques;
-                    iteration++;
+                    return list;
+                });
+                boolean created = NODE_CREATED.equals(event.getType());
+                for (XPathValidator validator : relevant)
+                {
+                    if (created)
+                    {
+                        validator.addNode(node);
+                    }
+                    else
+                    {
+                        validator.removeNode(node);
+                    }
                 }
             }
         };

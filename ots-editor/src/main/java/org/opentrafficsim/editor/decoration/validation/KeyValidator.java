@@ -223,21 +223,20 @@ public class KeyValidator extends XPathValidator implements EventListener
     @Override
     public void notify(final Event event)
     {
-        // invalidate all key nodes as something has changed
-        this.keyNodes.values().forEach((set) -> set.forEach((node) -> node.invalidate()));
-
         // add/remove on activation/selection, and invalidate all dependent keyrefs
         if (XsdTreeNode.ACTIVATION_CHANGED.equals(event.getType()))
         {
             Object[] content = (Object[]) event.getContent();
             XsdTreeNode node = (XsdTreeNode) content[0];
             boolean active = (boolean) content[1];
+            invalidateAllInContext(node);
             activationOrChoiceStatusChanged(node, active);
             invalidateAllDependent();
         }
         else if (XsdTreeNode.VALUE_CHANGED.equals(event.getType()))
         {
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
+            invalidateAllInContext(node);
             Integer fieldIndex = this.keyNodeValueFieldIndices.get(node);
             if (fieldIndex != null)
             {
@@ -259,12 +258,14 @@ public class KeyValidator extends XPathValidator implements EventListener
             {
                 return;
             }
+            invalidateAllInContext(node);
             updateReferringKeyrefs(node, attributeFields.get(attribute), node.getAttributeValueOrDefault(attribute));
             invalidateAllDependent();
         }
         else if (XsdTreeNode.OPTION_CHANGED.equals(event.getType()))
         {
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
+            invalidateAllInContext(node);
             activationOrChoiceStatusChanged(node, node.equals(node.getOption()));
             invalidateAllDependent();
         }
@@ -370,6 +371,23 @@ public class KeyValidator extends XPathValidator implements EventListener
             }
         }
         return map;
+    }
+
+    /**
+     * Invalidate all nodes within the same context.
+     * @param node node within context
+     */
+    private void invalidateAllInContext(final XsdTreeNode node)
+    {
+        if (ignoreValidation())
+        {
+            return;
+        }
+        Set<XsdTreeNode> set = this.keyNodes.get(getContext(node));
+        if (set != null)
+        {
+            set.forEach((n) -> n.invalidate());
+        }
     }
 
     /**

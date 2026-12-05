@@ -141,6 +141,41 @@ public abstract class XPathValidator implements ValueValidator
     }
 
     /**
+     * Returns whether a node with the given path string may be relevant to this validator, i.e. whether it can be selected by
+     * the selector or attach to a field. This only considers the path, so the result can be cached per path string. The method
+     * is a pre-scan, not a narrow filter: paths returning {@code true} form a super-set of the paths of nodes that this
+     * validator actually selects or attaches (e.g. {@link Field#attach(XsdTreeNode)} additionally requires the node to have the
+     * attribute that a field path refers to). For a path returning {@code false}, {@link #addNode} has no effect and the
+     * validator holds no state for the node, so neither {@link #addNode} nor {@link #removeNode} needs to be invoked. This
+     * method should be kept consistent with what {@link #addNode} tests.
+     * @param path node path string, see {@link XsdTreeNode#getPathString()}
+     * @return whether the node may be relevant to this validator
+     */
+    public boolean isRelevantPath(final String path)
+    {
+        // Fast reject: every selector and field pattern starts with the key path.
+        if (!path.startsWith(this.keyPath))
+        {
+            return false;
+        }
+        for (Pattern pattern : this.selectorPatterns)
+        {
+            if (pattern.matcher(path).matches())
+            {
+                return true;
+            }
+        }
+        for (Field field : this.fields)
+        {
+            if (field.matchesPath(path))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Gathers all the field values, i.e. attribute, child element value, or own value. The given node may either be a child
      * node that a field path points to (who's value or attribute is relevant for one field) or the key node as selected by the
      * selector. Empty values are returned as {@code null}.
@@ -208,8 +243,8 @@ public abstract class XPathValidator implements ValueValidator
     }
 
     /**
-     * Returns the node at the level of the selector, starting from a node that attaches to a field or from the selector
-     * node itself.
+     * Returns the node at the level of the selector, starting from a node that attaches to a field or from the selector node
+     * itself.
      * @param node node
      * @return node at the level of the selector, or {@code null} if the node is not in the context of this validator
      */
@@ -384,6 +419,26 @@ public abstract class XPathValidator implements ValueValidator
                     this.attributes[f] = this.fieldPaths[f].substring(attr + 1);
                 }
             }
+        }
+
+        /**
+         * Whether this field can match on the path.
+         * @param path path string
+         * @return whether this field can match on the path
+         */
+        boolean matchesPath(final String path)
+        {
+            for (Pattern[] row : this.patterns)
+            {
+                for (Pattern pattern : row)
+                {
+                    if (pattern.matcher(path).matches())
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /**

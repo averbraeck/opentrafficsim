@@ -212,6 +212,16 @@ public class XsdTreeNode extends LocalEventProducer
      */
     private boolean isIncluded;
 
+    /**
+     * Whether this node is dormant. A dormant node is an option of a choice in an include file that is not selected (yet), or a
+     * descendant of such a node. Included nodes cannot be edited, so an option that is not selected after loading will never
+     * become selected. Listeners are therefore not informed of dormant nodes; see {@link #fireEvent(Event)}. A dormant option
+     * is announced to the listeners at the moment it is selected, see {@link #setOption(XsdTreeNode)}. Dormant nodes do exist
+     * in the tree structure, as loading needs them to determine which option should receive an XML element.
+     */
+    @SuppressWarnings("checkstyle:visibilitymodifier")
+    boolean dormant;
+
     // ====== Interaction with visualization ======
 
     /** This function can be set externally and supplies an additional {@code String} to clarify this node in the tree. */
@@ -343,6 +353,7 @@ public class XsdTreeNode extends LocalEventProducer
         this.active = this.minOccurs > 0;
         this.pathString = buildPathLocation();
         this.isIncluded = parent.isIncluded;
+        this.dormant = parent.dormant;
         Node valueDefiningNode = XsdTreeNodeUtil.getValueDefiningNode(getRelevantNode(), this.schema);
         if (valueDefiningNode != null)
         {
@@ -435,14 +446,36 @@ public class XsdTreeNode extends LocalEventProducer
     /**
      * Fires the event on this node, and additionally on the root of the tree for its all-event listeners. This allows a single
      * listener on the root to observe all changes in the data structure, rather than having to register a listener on every
-     * individual node. Note that the root does not forward its own events, as it has no parent.
+     * individual node. Note that the root does not forward its own events, as it has no parent. Events about a dormant node are
+     * not fired, as listeners have not been informed about the existence of that node.
      * @param event event to fire.
      */
     @Override
     public void fireEvent(final Event event)
     {
+        if (isAboutDormantNode(event))
+        {
+            return;
+        }
         super.fireEvent(event);
         getRoot().notifyAllNodesListeners(event);
+    }
+
+    /**
+     * Returns whether the event is about a dormant node. All events of the tree carry the node they are about as first element
+     * of their content.
+     * @param event event.
+     * @return whether the event is about a dormant node.
+     */
+    private static boolean isAboutDormantNode(final Event event)
+    {
+        Object content = event.getContent();
+        if (content instanceof Object[])
+        {
+            Object[] array = (Object[]) content;
+            return array.length > 0 && array[0] instanceof XsdTreeNode && ((XsdTreeNode) array[0]).dormant;
+        }
+        return false;
     }
 
     /**
@@ -510,7 +543,39 @@ public class XsdTreeNode extends LocalEventProducer
         int index = removeOptionFromParent();
         this.parent.children.add(index, node);
         node.invalidate();
+        if (node.dormant && !this.choice.dormant)
+        {
+            // selected option that was dormant, listeners do not know it yet (if the choice is dormant, it is announced later)
+            node.announce();
+        }
         this.choice.options.forEach((n) -> n.fireEvent(XsdTreeNodeRoot.OPTION_CHANGED, new Object[] {n, node, previous}));
+    }
+
+    /**
+     * Announces this node, which was dormant, to the listeners. If this node is an option of a choice node that was dormant,
+     * the choice node is announced first. Next, all dormant nodes in the tree structure below this node are announced. Options
+     * that are not selected are not part of the tree structure, and remain dormant.
+     */
+    private void announce()
+    {
+        XsdTreeNodeRoot root = getRoot();
+        // if (this.choice != null && !this.choice.equals(this) && this.choice.dormant)
+        // {
+        // this.choice.dormant = false;
+        // root.fireEvent(XsdTreeNodeRoot.NODE_CREATED, new Object[] {this.choice, this.choice.parent, -1});
+        // }
+        this.dormant = false;
+        root.fireEvent(XsdTreeNodeRoot.NODE_CREATED, new Object[] {this, this.parent, this.parent.children.indexOf(this)});
+        if (this.children != null)
+        {
+            for (XsdTreeNode child : new ArrayList<>(this.children))
+            {
+                if (child.dormant)
+                {
+                    child.announce();
+                }
+            }
+        }
     }
 
     /**
@@ -555,7 +620,9 @@ public class XsdTreeNode extends LocalEventProducer
                 IllegalStateException.class, "Can only add options for a node of type xsd:choice or xsd:all.");
         this.options = new ArrayList<>();
         this.choice = this;
-        XsdTreeNodeUtil.addChildren(this.xsdNode, this.parent, this.options, this.hiddenNodes, this.schema, false);
+        // options in an include are dormant until selected, they can never be selected later as included nodes are read-only
+        XsdTreeNodeUtil.addChildren(this.xsdNode, this.parent, this.options, this.hiddenNodes, this.schema, false,
+                this.isIncluded);
         for (XsdTreeNode option : this.options)
         {
             option.minOccurs = this.minOccurs;

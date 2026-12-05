@@ -110,6 +110,25 @@ public final class XsdTreeNodeUtil
     static void addChildren(final Node node, final XsdTreeNode parentNode, final List<XsdTreeNode> children,
             final ImmutableList<Node> hiddenNodes, final Schema schema, final boolean flattenSequence)
     {
+        addChildren(node, parentNode, children, hiddenNodes, schema, flattenSequence, false);
+    }
+
+    /**
+     * Main expansion algorithm. Loops all child XSD nodes, and selects those that define next elements.
+     * @param node node to get the children of.
+     * @param parentNode parent node for the created children.
+     * @param children list to add the children to. This may be different from {@code parentNode.children} due to layered choice
+     *            structures.
+     * @param hiddenNodes nodes between the XSD node of the parent, and this tree node's XSD node.
+     * @param schema schema to get types and referred elements from.
+     * @param flattenSequence when true, treats an xsd:sequence child as an extension of the node. In the context of a choice
+     *            this should be {@code null}.
+     * @param dormant whether to create the nodes as dormant, i.e. to not announce them to listeners until they are selected.
+     *            This is used for options in an include. A nested xsd:choice or xsd:all is always announced.
+     */
+    static void addChildren(final Node node, final XsdTreeNode parentNode, final List<XsdTreeNode> children,
+            final ImmutableList<Node> hiddenNodes, final Schema schema, final boolean flattenSequence, final boolean dormant)
+    {
         XsdTreeNode root = parentNode.getRoot();
         for (int childIndex = 0; childIndex < node.getChildNodes().getLength(); childIndex++)
         {
@@ -141,6 +160,7 @@ public final class XsdTreeNodeUtil
                     {
                         element = new XsdTreeNode(parentNode, child, append(hiddenNodes, node));
                     }
+                    element.dormant |= dormant;
                     children.add(element);
                     root.fireEvent(XsdTreeNodeRoot.NODE_CREATED,
                             new Object[] {element, parentNode, parentNode.children.indexOf(element)});
@@ -148,12 +168,13 @@ public final class XsdTreeNodeUtil
                 case "xsd:sequence":
                     if (flattenSequence)
                     {
-                        addChildren(child, parentNode, children, XsdTreeNodeUtil.append(hiddenNodes, node), schema,
-                                false);
+                        addChildren(child, parentNode, children, XsdTreeNodeUtil.append(hiddenNodes, node), schema, false,
+                                dormant);
                     }
                     else
                     {
                         XsdTreeNode sequence = new XsdTreeNode(parentNode, child, append(hiddenNodes, node));
+                        sequence.dormant |= dormant;
                         children.add(sequence);
                         root.fireEvent(XsdTreeNodeRoot.NODE_CREATED,
                                 new Object[] {sequence, parentNode, parentNode.children.indexOf(sequence)});
@@ -170,6 +191,7 @@ public final class XsdTreeNodeUtil
                     break;
                 case "xsd:extension":
                     XsdTreeNode extension = new XsdTreeNode(parentNode, child, append(hiddenNodes, node));
+                    extension.dormant |= dormant;
                     root.fireEvent(XsdTreeNodeRoot.NODE_CREATED,
                             new Object[] {extension, parentNode, parentNode.children.indexOf(extension)});
                     children.add(extension);
@@ -276,6 +298,8 @@ public final class XsdTreeNodeUtil
             subNodes.addAll(node.choice.options);
             subNodes.remove(node);
         }
+        // dormant nodes have not been announced to the listeners, and will be announced when they become selected
+        subNodes.removeIf((n) -> n.dormant);
         for (XsdTreeNode child : subNodes)
         {
             fireCreatedEventOnExistingNodes(child, listener);
