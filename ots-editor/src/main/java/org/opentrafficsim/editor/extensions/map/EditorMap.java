@@ -1274,6 +1274,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             return; // activated choice
         }
+        // A node can be added again after it was deactivated by an undo, or when an option is selected again. Its listeners
+        // are retained while the node remains part of the data structure, but register here as a safeguard for re-adding.
+        registerTypeNodeListeners(node);
         if (node.getPathString().equals(XsdPaths.NODE) || node.getPathString().equals(XsdPaths.CENTROID))
         {
             data = new MapNodeData(this, node, this.editor);
@@ -1331,7 +1334,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
      */
     private void remove(final XsdTreeNode node)
     {
-        unregisterTypeNodeListeners(node);
+        // Listeners are not unregistered here. A node can be deactivated by an undo, or replaced as a choice option, while
+        // it remains part of the data structure and can later be activated or selected again. Listeners are unregistered
+        // when the node is actually removed (nodeRemovedEvent), or when a new file is loaded (newFileEvent).
         if (node.getPathString().equals(XsdPaths.LINK) || node.getPathString().equals(XsdPaths.CONNECTOR))
         {
             Iterator<MapLinkData> it = this.links.keySet().iterator();
