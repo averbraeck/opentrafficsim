@@ -11,6 +11,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.MouseListener;
 import java.awt.geom.Point2D;
 import java.rmi.RemoteException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -48,6 +49,7 @@ import javax.swing.plaf.metal.MetalLookAndFeel;
 
 import org.djutils.draw.bounds.Bounds2d;
 import org.djutils.draw.point.Point2d;
+import org.djutils.eval.Eval;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.event.EventListenerMap;
@@ -86,6 +88,7 @@ import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 import org.opentrafficsim.editor.extensions.map.edit.MapInputListener;
+import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.CseData;
 import org.opentrafficsim.road.network.factory.xml.utils.StripeSynchronization;
 import org.opentrafficsim.swing.gui.AppearanceControlComboBox;
 import org.opentrafficsim.swing.gui.PropertiesStore;
@@ -238,6 +241,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
 
     /** Schedules clearing of cached lane connection information. */
     private final Coalesced laneConnectionCacheClear = new Coalesced(this::clearLaneConnectionCaches);
+
+    /** Job counter to prevent stale results from being set. */
+    private long iconGeneration;
 
     /** Schedules rebuilding of the road layout selector. */
     private final Coalesced roadLayoutUpdate = new Coalesced(() ->
@@ -1148,7 +1154,12 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
      */
     private void updateRoadLayoutIcons()
     {
-        for (XsdTreeNode node : this.dirtyRoadLayoutIcons)
+        final long generation = ++this.iconGeneration;
+        List<Map<XsdTreeNode, CseData>> iconData = new ArrayList<>();
+        List<XsdTreeNode> iconNodes = new ArrayList<>();
+        Eval eval = this.editor.getEval().get();
+        Set<XsdTreeNode> snapShot = new LinkedHashSet<>(this.dirtyRoadLayoutIcons);
+        for (XsdTreeNode node : snapShot)
         {
             RoadLayoutListener listener = this.roadLayoutListeners.get(node);
             if (listener == null)
@@ -1157,18 +1168,53 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             }
             else
             {
-                Icon icon = RoadLayoutIcon.create(listener.getData(), listener.getEval());
-                if (icon == null)
-                {
-                    this.roadLayoutIcons.remove(node);
-                }
-                else
-                {
-                    this.roadLayoutIcons.put(node, icon);
-                }
+                iconData.add(listener.getData());
+                iconNodes.add(node);
             }
         }
-        this.dirtyRoadLayoutIcons.clear();
+
+        this.editor.scheduleWork(() ->
+        {
+            List<Icon> result = new ArrayList<>(iconData.size());
+            try
+            {
+                for (int i = 0; i < iconData.size(); i++)
+                {
+                    result.add(RoadLayoutIcon.create(iconData.get(i), eval));
+                }
+            }
+            catch (RuntimeException ex)
+            {
+                /*
+                 * Likely a concurrent change leading to an invalid read somewhere; this is okay. The other change has the
+                 * responsibility to schedule an update of the road layouts and icons. As we do not clear from
+                 * dirtyRoadLayoutIcons, the later update should reflect the eventual state of the data.
+                 */
+                return;
+            }
+
+            SwingUtilities.invokeLater(() ->
+            {
+                if (generation != this.iconGeneration)
+                {
+                    return;
+                }
+                for (int i = 0; i < iconData.size(); i++)
+                {
+                    XsdTreeNode node = iconNodes.get(i);
+                    Icon icon = result.get(i);
+                    if (icon == null)
+                    {
+                        this.roadLayoutIcons.remove(node);
+                    }
+                    else
+                    {
+                        this.roadLayoutIcons.put(node, icon);
+                    }
+                }
+                this.dirtyRoadLayoutIcons.removeAll(snapShot);
+            });
+        });
     }
 
     /**

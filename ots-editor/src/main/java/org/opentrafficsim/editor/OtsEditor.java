@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -176,6 +177,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
     /** Standard square button dimension. */
     private static final Dimension BUTTON_DIMENSION = new Dimension(24, 24);
+
+    /** Worker for off-EDT calculation work. */
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     /** Indent for first item shown in drop-down. */
     private int dropdownIndent = 0;
@@ -615,6 +619,15 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     public static Color getInactiveColor()
     {
         return PROPERTIES_STORE.getColor(INACTIVE_COLOR_KEY);
+    }
+
+    /**
+     * Performs runnable in the supporting worker thread.
+     * @param runnable runnable work
+     */
+    public void scheduleWork(final Runnable runnable)
+    {
+        this.worker.submit(runnable);
     }
 
     /**
