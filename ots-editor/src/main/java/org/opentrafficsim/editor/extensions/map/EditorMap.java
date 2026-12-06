@@ -88,6 +88,7 @@ import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 import org.opentrafficsim.editor.extensions.map.edit.MapInputListener;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.CseData;
 import org.opentrafficsim.road.network.factory.xml.utils.StripeSynchronization;
 import org.opentrafficsim.swing.gui.AppearanceControlComboBox;
@@ -120,6 +121,11 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             new MetaData("Road-layout listener availability changed",
                     "A defined road-layout listener became available or unavailable.",
                     new ObjectDescriptor("node", "Defined road-layout node.", XsdTreeNode.class)));
+
+    /** Event fired when availability of a StripeType changed. */
+    static final EventType STRIPETYPE_AVAILABILITY_CHANGED = new EventType("STRIPETYPE_AVAILABILITY_CHANGED",
+            new MetaData("StripeType availability changed", "A StripeType became available or unavailable.",
+                    new ObjectDescriptor("node", "StripeType node.", XsdTreeNode.class)));
 
     /** Event fired when availability of the network-level flattener listener changed. */
     static final EventType NETWORK_FLATTENER_AVAILABILITY_CHANGED = new EventType("NETWORK_FLATTENER_AVAILABILITY_CHANGED",
@@ -210,6 +216,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
 
     /** Listeners to road layouts. */
     private final LinkedHashMap<XsdTreeNode, RoadLayoutListener> roadLayoutListeners = new LinkedHashMap<>();
+
+    /** Listeners to stripe types. */
+    private final LinkedHashMap<XsdTreeNode, AutoCloseable> stripeTypeListeners = new LinkedHashMap<>();
 
     /** Listener to flattener at network level. */
     private FlattenerListener networkFlattenerListener;
@@ -890,6 +899,23 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             addRoadLayout(node);
         }
+        else if (node.getPathString().equals(XsdPaths.DEFINED_STRIPETYPE))
+        {
+            AutoCloseable stripeTypeListener = Subscriptions.node(node, (e) ->
+            {
+                if (e.getType().equals(XsdTreeNode.ATTRIBUTE_CHANGED))
+                {
+                    Object[] c = (Object[]) e.getContent();
+                    if (!"Id".equals(c[1]))
+                    {
+                        return;
+                    }
+                }
+                notifyStripeTypeAvailabilityChanged(node);
+            }, XsdTreeNode.ACTIVATION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED);
+            this.stripeTypeListeners.put(node, stripeTypeListener);
+            notifyStripeTypeAvailabilityChanged(node);
+        }
         else if (XsdPaths.NETWORK_FLATTENER.equals(node.getPathString()))
         {
             initializeNetworkFlattenerListener();
@@ -924,6 +950,11 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         else if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT))
         {
             removeRoadLayout(node);
+        }
+        else if (node.getPathString().equals(XsdPaths.DEFINED_STRIPETYPE))
+        {
+            notifyStripeTypeAvailabilityChanged(node);
+            Subscriptions.closeQuietly(this.stripeTypeListeners.remove(node));
         }
         else if (XsdPaths.NETWORK_FLATTENER.equals(node.getPathString()))
         {
@@ -1213,6 +1244,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                     }
                 }
                 this.dirtyRoadLayoutIcons.removeAll(snapShot);
+                this.defaultRoadLayout.repaint();
             });
         });
     }
@@ -1508,7 +1540,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         RoadLayoutListener listener = this.roadLayoutListeners.get(node);
         if (listener == null)
         {
-            listener = new RoadLayoutListener(node, this.editor.getEval());
+            listener = new RoadLayoutListener(node, this, this.editor.getEval());
             this.roadLayoutListeners.put(node, listener);
             listener.addListener(this.roadLayoutIconListener, SubtreeListener.CHANGE_EVENT);
         }
@@ -1522,6 +1554,15 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     private void notifyRoadLayoutListenerChanged(final XsdTreeNode node)
     {
         fireEvent(ROADLAYOUT_AVAILABILITY_CHANGED, node);
+    }
+
+    /**
+     * Notifies links that StripeType availability changed.
+     * @param node StripeType node
+     */
+    private void notifyStripeTypeAvailabilityChanged(final XsdTreeNode node)
+    {
+        fireEvent(STRIPETYPE_AVAILABILITY_CHANGED, node);
     }
 
     /**

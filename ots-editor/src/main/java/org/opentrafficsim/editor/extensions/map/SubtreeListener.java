@@ -29,10 +29,6 @@ public class SubtreeListener extends LocalEventProducer implements EventListener
     public static final EventType CHANGE_EVENT = new EventType("CHANGEEVENT", new MetaData("Change event",
             "When any element under a node has changed", new ObjectDescriptor("Node", "Main node", XsdTreeNode.class)));
 
-    /** Event types on accepted nodes that constitute a change. */
-    private static final EventType[] NODE_EVENT_TYPES = {XsdTreeNode.ACTIVATION_CHANGED, XsdTreeNode.ATTRIBUTE_CHANGED,
-            XsdTreeNode.MOVED, XsdTreeNode.OPTION_CHANGED, XsdTreeNode.VALUE_CHANGED};
-
     /** Subscriptions to nodes and root lifecycle events. */
     private final Subscriptions subscriptions = new Subscriptions();
 
@@ -51,7 +47,7 @@ public class SubtreeListener extends LocalEventProducer implements EventListener
     {
         this.node = node;
         this.eval = eval;
-        this.subscriptions.add(Subscriptions.subtree(node, this::isAcceptedNode, this, NODE_EVENT_TYPES));
+        this.subscriptions.add(Subscriptions.subtree(node, this::isAcceptedNode, this, Subscriptions.NODE_EVENT_TYPES));
         this.subscriptions.add(Subscriptions.created(node, this::isAcceptedNode, (eventNode) -> fireChange()));
         this.subscriptions.add(Subscriptions.removed(node, this::isAcceptedNode, (eventNode) -> fireChange()));
         this.subscriptions.add(Subscriptions.eval(eval, this));

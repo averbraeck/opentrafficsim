@@ -7,12 +7,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
+import javax.swing.SwingUtilities;
+
 import org.djunits.value.vdouble.scalar.Length;
+import org.djutils.event.Event;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.ChildNodeFinder;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
+import org.opentrafficsim.editor.listeners.NodeBinding;
+import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
+import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.CseData;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.OffsetElement;
@@ -29,14 +35,88 @@ import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.Offse
 public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
 {
 
+    /** Subscriptions per stripe. */
+    private final Map<XsdTreeNode, NodeBinding> stripeBindings = new LinkedHashMap<>();
+
+    /** Subscriptions. */
+    private final Subscriptions subscriptions = new Subscriptions();
+
     /**
      * Constructor.
      * @param layoutNode node of the layout, either in definitions or under a link.
-     * @param eval evaluator wrapper.
+     * @param editorMap editor map
+     * @param eval evaluator wrapper
      */
-    public RoadLayoutListener(final XsdTreeNode layoutNode, final EvalWrapper eval)
+    public RoadLayoutListener(final XsdTreeNode layoutNode, final EditorMap editorMap, final EvalWrapper eval)
     {
         super(layoutNode, eval);
+        this.subscriptions.add(Subscriptions.created(layoutNode, (n) -> n.getNodeName().equals("Stripe"), this::addStripe));
+        this.subscriptions.add(Subscriptions.removed(layoutNode, (n) -> n.getNodeName().equals("Stripe"), this::removeStripe));
+        this.subscriptions
+                .add(Subscriptions.on(editorMap, EditorMap.STRIPETYPE_AVAILABILITY_CHANGED, this::stripeAvailabilityChanged));
+    }
+
+    /**
+     * Add stripe node that is under the road layout node.
+     * @param node stripe node
+     */
+    private void addStripe(final XsdTreeNode node)
+    {
+        NodeBinding stripeBinding = this.stripeBindings.computeIfAbsent(node, (n) ->
+        {
+            NodeBinding binding = new NodeBinding(n);
+            binding.addRebindable(
+                    RebindableSubscriptions.rebindableSubtree(() -> n.getCoupledNodeAttribute("StripeType").orElse(null),
+                            (event) -> stripeChanged(n, event), Subscriptions.NODE_EVENT_TYPES));
+            return binding;
+        });
+        SwingUtilities.invokeLater(stripeBinding::rebind);
+        fireChange();
+    }
+
+    /**
+     * Notify that a change was made to a stripe.
+     * @param stripe stripe node
+     * @param event event on stripe node or any node under it
+     */
+    private void stripeChanged(final XsdTreeNode stripe, final Event event)
+    {
+        if (XsdTreeNode.ATTRIBUTE_CHANGED.equals(event.getType()) && event.getContent() instanceof Object[] arr
+                && arr.length > 1 && arr[0] instanceof XsdTreeNode node && node.getNodeName().equals("StripeType")
+                && "Id".equals(arr[1]))
+        {
+            NodeBinding binding = this.stripeBindings.get(stripe);
+            if (binding != null)
+            {
+                SwingUtilities.invokeLater(binding::rebind);
+            }
+        }
+        fireChange();
+    }
+
+    /**
+     * Remove stripe node that is under the road layout node.
+     * @param node stripe node
+     */
+    private void removeStripe(final XsdTreeNode node)
+    {
+        NodeBinding stripeBinding = this.stripeBindings.remove(node);
+        if (stripeBinding != null)
+        {
+            stripeBinding.close();
+        }
+        fireChange();
+    }
+
+    /**
+     * Respond to the {@link EditorMap} notifying a stripe's availability has changed (created, removed, activation changed, or
+     * Id changed).
+     * @param event event
+     */
+    private void stripeAvailabilityChanged(final Event event)
+    {
+        this.stripeBindings.values().forEach((b) -> b.rebind());
+        fireChange();
     }
 
     /**
@@ -62,6 +142,8 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
     protected void destroyData()
     {
         getData().clear();
+        this.stripeBindings.values().forEach((b) -> b.close());
+        this.subscriptions.close();
     }
 
     @Override

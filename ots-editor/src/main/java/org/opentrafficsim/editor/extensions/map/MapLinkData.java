@@ -403,7 +403,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 }
                 if (selected.getNodeName().equals("RoadLayout"))
                 {
-                    this.roadLayoutListener = new RoadLayoutListener(selected, getEval());
+                    this.roadLayoutListener = new RoadLayoutListener(selected, getMap(), getEval());
                     this.roadLayoutNode = selected;
                     this.definedRoadLayoutNode = null;
                 }

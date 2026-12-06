@@ -25,6 +25,9 @@ public final class XsdPaths
     /** Defined lane type. */
     public static final String DEFINED_LANETYPE = DEFINITIONS + ".LaneTypes.LaneType";
 
+    /** Defined stripe type. */
+    public static final String DEFINED_STRIPETYPE = DEFINITIONS + ".StripeTypes.StripeType";
+
     /** Network path. */
     public static final String NETWORK = "Ots.Network";
 

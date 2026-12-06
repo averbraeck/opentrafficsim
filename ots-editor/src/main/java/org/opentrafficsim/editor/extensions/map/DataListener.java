@@ -72,7 +72,7 @@ public abstract class DataListener<T> extends SubtreeListener
     }
 
     /**
-     * Calculates the data. This is called when data is required by a listener and the there have been changes.
+     * Calculates the data. This is called when data is required by a listener and there have been changes.
      * @return calculated data based on content of the main node
      */
     abstract T calculateData();

@@ -3,7 +3,7 @@ package org.opentrafficsim.editor;
 import java.net.URI;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -247,7 +247,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
         all.addAll(keys);
         all.addAll(keyrefs);
         all.addAll(uniques);
-        Map<String, List<XPathValidator>> relevantPerPath = new HashMap<>();
+        Map<String, List<XPathValidator>> relevantPerPath = new LinkedHashMap<>();
 
         EventListener listener = new EventListener()
         {
