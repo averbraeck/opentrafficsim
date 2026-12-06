@@ -86,6 +86,9 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     /** Search text from the UI used to filter visible rows. */
     private final Supplier<String> filterText;
 
+    /** Filter column. */
+    private final Supplier<String> filterColumn;
+
     /**
      * Constructor.
      * @param document XSD document.
@@ -93,15 +96,17 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      * @param evalSupplier eval supplier
      * @param filterEnabled whether row filtering is enabled
      * @param filterText search text supplier used for row filtering
+     * @param filterColumn column to filter on
      */
     protected XsdTreeTableModel(final Document document, final IgnoreChanges ignoreChanges, final Supplier<Eval> evalSupplier,
-            final Supplier<Boolean> filterEnabled, final Supplier<String> filterText)
+            final Supplier<Boolean> filterEnabled, final Supplier<String> filterText, final Supplier<String> filterColumn)
     {
         super(document == null ? null : new XsdTreeNodeRoot(new Schema(document), ignoreChanges, evalSupplier));
         this.dataStructureRoot = (XsdTreeNodeRoot) this.root; // created in line above, set by super
         this.ignoreChanges = ignoreChanges;
         this.filterEnabled = filterEnabled;
         this.filterText = filterText;
+        this.filterColumn = filterColumn;
         if (this.dataStructureRoot != null)
         {
             this.dataStructureRoot.addAllNodesListener(this, XsdTreeNodeRoot.NODE_CREATED);
@@ -669,16 +674,16 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     public boolean isFilterActive()
     {
-        return hasActiveFilter();
+        return getActiveFilterText() != null;
     }
 
     /**
-     * Returns whether a search filter is currently active.
-     * @return whether a search filter is currently active
+     * Returns the column to filter.
+     * @return the column to filter
      */
-    private boolean hasActiveFilter()
+    public String getFilterColumn()
     {
-        return getActiveFilterText() != null;
+        return this.filterColumn.get();
     }
 
     /**
@@ -697,7 +702,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return true;
         }
-        if (matchesFilter(node.toString(), filter))
+        String col = getFilterColumn();
+        String value = "Item".equals(col) ? node.toString() : ("Id".equals(col) ? (node.isIdentifiable() ? node.getId() : null)
+                : (node.isEditable() ? node.getValue() : null));
+        if (matchesFilter(value, filter))
         {
             return true;
         }
@@ -720,6 +728,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     private static boolean matchesFilter(final String label, final String filter)
     {
+        if (label == null)
+        {
+            return false;
+        }
         String lower = label.toLowerCase(Locale.ROOT);
         if (lower.replace(XsdTreeNodeUtil.THIN_SPACE, " ").contains(filter))
         {

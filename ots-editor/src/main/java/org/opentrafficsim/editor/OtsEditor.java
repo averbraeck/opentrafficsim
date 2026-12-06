@@ -50,6 +50,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.CellEditor;
 import javax.swing.DefaultCellEditor;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -216,6 +217,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
     /** Search field. */
     private final JTextField search;
+
+    /** Selection of what column to search. */
+    private final JComboBox<String> searchColumn;
 
     /** Scenario selection. */
     private final JComboBox<ScenarioWrapper> scenario;
@@ -385,14 +389,26 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         });
 
         // search, scenario and controls
-        JPanel searchWrapper = new JPanel(new BorderLayout());
+        JPanel searchWrapper = new JPanel(); // new BorderLayout()
+        searchWrapper.setLayout(new BoxLayout(searchWrapper, BoxLayout.X_AXIS));
         searchWrapper.setOpaque(false);
         searchWrapper.setBorder(BorderFactory.createEmptyBorder(1, 3, 2, 4));
         searchWrapper.setVisible(false);
         this.search = new AppearanceControlTextField();
         this.search.getDocument().addDocumentListener(Actions.documentListener(() -> refreshTreeFilter()));
-        this.search.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        this.search.setMinimumSize(new Dimension(190, 22));
+        this.search.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+        this.search.setPreferredSize(new Dimension(500, 22));
+        this.searchColumn = new AppearanceControlComboBox<>();
+        this.searchColumn.setModel(new DefaultComboBoxModel<String>(new String[] {"Item", "Id", "Value"}));
+        this.searchColumn.setToolTipText("Column to search");
+        this.searchColumn.addActionListener((a) -> refreshTreeFilter());
+        this.searchColumn.setMinimumSize(new Dimension(72, 22));
+        this.searchColumn.setMaximumSize(new Dimension(72, 22));
+        this.searchColumn.setPreferredSize(new Dimension(72, 22));
         searchWrapper.add(this.search);
+        searchWrapper.add(Box.createHorizontalStrut(2));
+        searchWrapper.add(this.searchColumn);
         this.searchToggle = new JToggleButton(IconUtil.of("Search24.png").imageSize(ICON_SIZE, ICON_SIZE).get());
         this.searchToggle.setMinimumSize(BUTTON_DIMENSION);
         this.searchToggle.setMaximumSize(BUTTON_DIMENSION);
@@ -444,7 +460,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         // empty tree table
         XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this.ignoreChanges, this.evalWrapper,
-                this.searchToggle::isSelected, this.search::getText);
+                this.searchToggle::isSelected, this.search::getText, () -> (String) this.searchColumn.getSelectedItem());
         this.treeTable = new AppearanceControlTreeTable(emptyModel);
         emptyModel.setTreeTable(this.treeTable);
         XsdTreeTableModel.applyColumnWidth(this.treeTable);
@@ -1255,7 +1271,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         // tree table
         XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this.ignoreChanges, this.evalWrapper,
-                this.searchToggle::isSelected, this.search::getText);
+                this.searchToggle::isSelected, this.search::getText, () -> (String) this.searchColumn.getSelectedItem());
         this.treeTable = new AppearanceControlTreeTable(treeModel);
         treeModel.setTreeTable(this.treeTable);
         this.treeTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

@@ -73,8 +73,10 @@ public class XsdTreeCellRenderer extends DefaultTreeCellRenderer
     {
         super.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, hasFocus);
         XsdTreeNode node = (XsdTreeNode) value;
-        String filter = ((XsdTreeTableModel) tree.getModel()).getActiveFilterText();
-        if (filter != null)
+        XsdTreeTableModel model = (XsdTreeTableModel) tree.getModel();
+        String filter = model.getActiveFilterText();
+        String filterColumn = model.getFilterColumn();
+        if (filter != null && "Item".equals(filterColumn))
         {
             setText(highlightNodeText(node, filter));
         }
@@ -172,16 +174,16 @@ public class XsdTreeCellRenderer extends DefaultTreeCellRenderer
     private static int[] filterRange(final String label, final String filter)
     {
         String lower = label.toLowerCase();
-        String thinAsSpace = lower.replace(XsdTreeNodeUtil.THIN_SPACE, " ");
-        int direct = thinAsSpace.indexOf(filter);
-        if (direct >= 0)
-        {
-            return new int[] {direct, direct + filter.length()};
-        }
         String thinRemoved = lower.replace(XsdTreeNodeUtil.THIN_SPACE, "");
         int compact = thinRemoved.indexOf(filter);
         if (compact < 0)
         {
+            String thinAsSpace = lower.replace(XsdTreeNodeUtil.THIN_SPACE, " ");
+            int direct = thinAsSpace.indexOf(filter);
+            if (direct >= 0)
+            {
+                return new int[] {direct, direct + filter.length()};
+            }
             return null;
         }
         return compactRangeToOriginal(label, compact, filter.length());
