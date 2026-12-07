@@ -1,11 +1,21 @@
 package org.opentrafficsim.editor;
 
+import java.awt.BorderLayout;
+import java.awt.Dialog;
 import java.io.File;
 import java.util.Date;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.swing.gui.OtsSimulationPanel;
@@ -217,6 +227,90 @@ public class Dialogs
     {
         JOptionPane.showMessageDialog(this.editor, notification, OtsSimulationPanel.separatedName(title),
                 JOptionPane.WARNING_MESSAGE, DESCRIPTION_ICON);
+    }
+
+    /**
+     * Runs work on a background thread while a modal loading dialog blocks the editor. Must be called on the EDT. Returns when
+     * the work is done and the dialog is disposed.
+     * @param work work to do on a background thread; must not touch Swing or any state that the EDT reads meanwhile
+     * @param onDone runs on the EDT after the dialog is disposed, also if the work failed; may be {@code null}
+     */
+    public void runModal(final Runnable work, final Runnable onDone)
+    {
+        if (!SwingUtilities.isEventDispatchThread())
+        {
+            throw new IllegalStateException("runModal must be called on the event dispatch thread.");
+        }
+        JDialog dialog = new JDialog(this.editor, "Loading", Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        dialog.setResizable(false);
+        JProgressBar bar = new JProgressBar();
+        bar.setIndeterminate(true);
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(15, 25, 15, 25));
+        panel.add(new JLabel("Loading, please wait..."), BorderLayout.NORTH);
+        panel.add(bar, BorderLayout.CENTER);
+        dialog.setContentPane(panel);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this.editor);
+
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try
+        {
+            this.editor.scheduleWork(() ->
+            {
+                try
+                {
+                    work.run();
+                }
+                catch (Throwable throwable)
+                {
+                    failure.set(throwable);
+                }
+                finally
+                {
+                    SwingUtilities.invokeLater(dialog::dispose);
+                }
+            });
+        }
+        catch (RuntimeException exception) // e.g. RejectedExecutionException; the dialog would otherwise never close
+        {
+            failure.set(exception);
+            dialog.dispose();
+        }
+        try
+        {
+            dialog.setVisible(true);
+        }
+        finally
+        {
+            if (onDone != null)
+            {
+                onDone.run();
+            }
+        }
+        Throwable throwable = failure.get();
+        if (throwable instanceof RuntimeException runtime)
+        {
+            throw runtime;
+        }
+        if (throwable instanceof Error error)
+        {
+            throw error;
+        }
+        if (throwable != null)
+        {
+            throw new IllegalStateException(throwable);
+        }
+    }
+
+    /**
+     * Runs work on a background thread while a modal loading dialog blocks the editor.
+     * @param work work to do on a background thread
+     */
+    public void runModal(final Runnable work)
+    {
+        runModal(work, null);
     }
 
 }

@@ -22,6 +22,7 @@ import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import javax.naming.NamingException;
@@ -40,7 +41,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.ListCellRenderer;
-import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
@@ -82,6 +82,7 @@ import org.opentrafficsim.animation.road.TrafficLightAnimation.TrafficLightData;
 import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.editor.Coalesced;
 import org.opentrafficsim.editor.ComboBoxSearchSupport;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo;
 import org.opentrafficsim.editor.XsdPaths;
@@ -654,7 +655,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         }
         catch (Exception ex)
         {
-            SwingUtilities.invokeLater(() -> this.visualizationPanel.home());
+            EdtQueue.invokeLater(() -> this.visualizationPanel.home());
         }
     }
 
@@ -807,7 +808,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             @SuppressWarnings("unchecked")
             Collection<XsdTreeNode> nodes = (Collection<XsdTreeNode>) event.getContent();
             // first let any invokeLater as a response to the undo changes occur (e.g. XsdTreeTableModel.restoreSelection())
-            SwingUtilities.invokeLater(() -> this.inputListener.setSelection(nodes));
+            EdtQueue.invokeLater(() -> this.inputListener.setSelection(nodes));
         }
     }
 
@@ -870,7 +871,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         this.root.addListener(this, XsdTreeNodeRoot.NODE_CREATED);
         this.root.addListener(this, XsdTreeNodeRoot.NODE_REMOVED);
         initializeNetworkFlattenerListener();
-        SwingUtilities.invokeLater(() -> safeZoomAll());
+        EdtQueue.invokeLater(this::safeZoomAll);
     }
 
     /**
@@ -922,10 +923,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             notifyNetworkFlattenerListenerChanged();
         }
         // When a node is restored, child nodes may also be restored later.
-        SwingUtilities.invokeLater(() ->
-        {
-            this.updater.update();
-        });
+        EdtQueue.invokeLater(this.updater::update);
     }
 
     /**
@@ -1224,7 +1222,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                 return;
             }
 
-            SwingUtilities.invokeLater(() ->
+            EdtQueue.invokeLater(() ->
             {
                 if (generation != this.iconGeneration)
                 {
@@ -1358,7 +1356,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         if (node.getPathString().equals(XsdPaths.NODE) || node.getPathString().equals(XsdPaths.CENTROID))
         {
             data = new MapNodeData(this, node, this.editor);
-            // SwingUtilities.invokeLater(() ->
+            // EdtQueue.invokeLater(() ->
             // {
             for (MapLinkData linkData : this.links.keySet())
             {
@@ -1371,7 +1369,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             MapLinkData linkData = new MapLinkData(this, node, this.editor);
             data = linkData;
             this.links.put(linkData, null);
-            // SwingUtilities.invokeLater(() ->
+            // EdtQueue.invokeLater(() ->
             // {
             for (MapData d : this.datas.values())
             {
@@ -1820,7 +1818,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     {
 
         /** Whether an update is currently queued. */
-        private boolean updateQueued;
+        private final AtomicBoolean updateQueued = new AtomicBoolean();
 
         /**
          * Constructor.
@@ -1835,15 +1833,31 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
          */
         public void update()
         {
-            if (!this.updateQueued)
+            if (!this.updateQueued.compareAndSet(false, true))
             {
-                this.updateQueued = true;
-                SwingUtilities.invokeLater(() ->
-                {
-                    this.updateQueued = false;
-                    fireEvent(AnimatorInterface.UPDATE_ANIMATION_EVENT);
-                });
+                return;
             }
+            EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
+            {
+                @Override
+                public void run()
+                {
+                    try
+                    {
+                        fireEvent(AnimatorInterface.UPDATE_ANIMATION_EVENT);
+                    }
+                    finally
+                    {
+                        MapUpdater.this.updateQueued.set(false);
+                    }
+                }
+
+                @Override
+                public void discard()
+                {
+                    MapUpdater.this.updateQueued.set(false);
+                }
+            });
         }
     }
 

@@ -13,8 +13,7 @@ import java.util.Map.Entry;
 import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
-
-import javax.swing.SwingUtilities;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.djunits.value.vdouble.scalar.Angle;
 import org.djunits.value.vdouble.scalar.Direction;
@@ -54,6 +53,7 @@ import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.core.geometry.PolyLineCurve2d;
 import org.opentrafficsim.editor.ChildNodeFinder;
 import org.opentrafficsim.editor.Coalesced;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
@@ -268,7 +268,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
      */
     private void laterIfNotDestroyed(final Runnable r)
     {
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(() ->
         {
             if (!this.destroyed)
             {
@@ -1406,7 +1406,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         private final RebindableSubscriptions shapeSubscriptions = new RebindableSubscriptions();
 
         /** Whether a shape refresh is scheduled. */
-        private boolean shapeRefreshPending;
+        private final AtomicBoolean shapeRefreshPending = new AtomicBoolean();
 
         /** Listener to flattener, if locally defined. */
         private FlattenerListener localFattenerListener;
@@ -1478,7 +1478,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(this::networkFlattenerSource,
                     (event) -> setDirtyAndCheckValidity(), SubtreeListener.CHANGE_EVENT));
             updateLocalFlattenerListener();
-            laterIfNotDestroyed(() -> updateShape());
+            laterIfNotDestroyed(this::updateShape);
         }
 
         /**
@@ -1536,7 +1536,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                         && node.getParent().equals(this.shapeNode))
                 {
                     // clothoid option changed; subtree subscription already observes option values
-                    laterIfNotDestroyed(() -> updateShape());
+                    laterIfNotDestroyed(this::updateShape);
                 }
                 setDirtyAndCheckValidity();
             }
@@ -1563,15 +1563,27 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
          */
         private void scheduleShapeRefresh()
         {
-            if (this.shapeRefreshPending)
+            if (!this.shapeRefreshPending.compareAndSet(false, true))
             {
                 return;
             }
-            this.shapeRefreshPending = true;
-            laterIfNotDestroyed(() ->
+            EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
             {
-                this.shapeRefreshPending = false;
-                refreshShapeNode();
+                @Override
+                public void run()
+                {
+                    ShapeListener.this.shapeRefreshPending.set(false);
+                    if (!MapLinkData.this.destroyed)
+                    {
+                        refreshShapeNode();
+                    }
+                }
+
+                @Override
+                public void discard()
+                {
+                    ShapeListener.this.shapeRefreshPending.set(false);
+                }
             });
         }
 

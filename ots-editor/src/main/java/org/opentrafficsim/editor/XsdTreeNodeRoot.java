@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import javax.swing.SwingUtilities;
+
 import org.djutils.eval.Eval;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
@@ -86,6 +88,12 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     /** Eval supplier. */
     private final Supplier<Eval> evalSupplier;
 
+    /** Runs bulk work behind a modal dialog, may be {@code null}. */
+    private volatile BulkRunner bulkRunner;
+
+    /** Thread that is currently running bulk work for a {@code BulkRunner}, {@code null} if none. */
+    private volatile Thread bulkThread;
+
     /**
      * Constructor for root node, based on a schema.
      * @param schema XSD Schema.
@@ -157,6 +165,84 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     public Eval getEval()
     {
         return this.evalSupplier.get();
+    }
+
+    /**
+     * Runs bulk work for this tree on a background thread, behind a modal dialog, such as the loading of an include file.
+     */
+    @FunctionalInterface
+    public interface BulkRunner
+    {
+        /**
+         * Runs the work on a background thread while a modal dialog blocks the user interface, and returns when the work is
+         * done. This method is invoked on the EDT. Failures in the work are to be rethrown.
+         * @param work work to run
+         */
+        void run(Runnable work);
+    }
+
+    /**
+     * Sets the runner that {@link #runBulk(Runnable)} uses to show a modal dialog during bulk work.
+     * @param bulkRunner runner, may be {@code null} to run bulk work on the invoking thread without a dialog
+     */
+    public void setBulkRunner(final BulkRunner bulkRunner)
+    {
+        this.bulkRunner = bulkRunner;
+    }
+
+    /**
+     * Runs work that may take long, such as loading a file, with changes and validation ignored (see {@link #runBatch}). If
+     * invoked on the EDT and a {@link BulkRunner} is set, the work is run by that runner on a background thread behind a modal
+     * dialog. The work should then not touch Swing. Work that is nested within bulk work that is already running on the
+     * background thread is run directly on that thread. If another thread is already running bulk work for this tree, the work
+     * is deferred until that is done. Only call this from user actions and similar, never from methods that may be invoked
+     * while painting, as the modal dialog runs a nested event loop.
+     * @param work work to run
+     */
+    public void runBulk(final Runnable work)
+    {
+        BulkRunner runner = this.bulkRunner;
+        if (this.bulkThread != null && this.bulkThread != Thread.currentThread())
+        {
+            // Another thread is already changing this tree. Wait until that is done, rather than run concurrently with it.
+            EdtQueue.invokeLater(() -> runBulk(work));
+            return;
+        }
+        if (runner != null && this.bulkThread == null && SwingUtilities.isEventDispatchThread())
+        {
+            runner.run(() ->
+            {
+                this.bulkThread = Thread.currentThread();
+                try
+                {
+                    work.run();
+                }
+                finally
+                {
+                    this.bulkThread = null;
+                }
+            });
+            return;
+        }
+        runBatch(work);
+    }
+
+    /**
+     * Runs work with changes and validation ignored, on the invoking thread. Use this for work that suppresses listening but is
+     * not expected to take long enough to justify a modal dialog.
+     * @param work work to run
+     */
+    public void runBatch(final Runnable work)
+    {
+        startBatch();
+        try
+        {
+            work.run();
+        }
+        finally
+        {
+            endBatch();
+        }
     }
 
     /**

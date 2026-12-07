@@ -8,15 +8,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
-
-import javax.swing.SwingUtilities;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.event.EventProducer;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
@@ -58,9 +58,9 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      * is correctly created, or broken, when a specific attribute is validated by this class. EventListeners are sorted by:
      * KeyValidators, KeyrefValidators, CoupledValidator, and then all other listeners. This does not guarantee that in the
      * cascade of nodes being altered and the GUI repainting, the node coupling and painting on screen is correct. Revalidation
-     * is therefore deferred to a single, coalesced SwingUtilities.invokeLater() pass, so that all requests from one event
-     * cascade are combined after the data structure has settled. Since this class runs on the event dispatch thread, further
-     * robustness would come from batching requests per user action, not from moving validation to a separate thread.
+     * is therefore deferred to a single, coalesced EdtQueue.invokeLater() pass, so that all requests from one event cascade are
+     * combined after the data structure has settled. Since this class runs on the event dispatch thread, further robustness
+     * would come from batching requests per user action, not from moving validation to a separate thread.
      */
 
     /** Ordering id. **/
@@ -106,7 +106,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     private boolean pendingFullUpdate = false;
 
     /** Whether a deferred validation pass is already scheduled on the event dispatch thread. */
-    private boolean validationScheduled = false;
+    private final AtomicBoolean validationScheduled = new AtomicBoolean(false);
 
     /** Boolean supplier with logic on when to ignore validation. */
     private final Supplier<Boolean> ignoreValidation;
@@ -351,12 +351,29 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      */
     private void scheduleValidation()
     {
-        if (this.validationScheduled)
+        if (!this.validationScheduled.compareAndSet(false, true))
         {
             return;
         }
-        this.validationScheduled = true;
-        SwingUtilities.invokeLater(this::runPendingUpdates);
+        EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
+        {
+            @Override
+            public void run()
+            {
+                runPendingUpdates();
+            }
+
+            @Override
+            public void discard()
+            {
+                // the work concerns nodes that were thrown away with a failed load
+                RoadLayoutElementValidator.this.validationScheduled.set(false);
+                RoadLayoutElementValidator.this.pendingNodes.clear();
+                RoadLayoutElementValidator.this.pendingLinks.clear();
+                RoadLayoutElementValidator.this.pendingLayouts.clear();
+                RoadLayoutElementValidator.this.pendingFullUpdate = false;
+            }
+        });
     }
 
     /**
@@ -364,7 +381,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      */
     private void runPendingUpdates()
     {
-        this.validationScheduled = false;
+        this.validationScheduled.set(false);
         boolean full = this.pendingFullUpdate;
         Set<XsdTreeNode> nodes = new LinkedHashSet<>(this.pendingNodes);
         Set<XsdTreeNode> links = new LinkedHashSet<>(this.pendingLinks);

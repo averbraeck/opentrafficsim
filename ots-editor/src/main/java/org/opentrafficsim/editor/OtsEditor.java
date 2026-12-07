@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FileDialog;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -15,6 +17,7 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -26,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,6 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -56,6 +61,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayer;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -81,6 +87,7 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
+import javax.swing.plaf.LayerUI;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.table.DefaultTableColumnModel;
 import javax.swing.table.TableColumn;
@@ -200,6 +207,12 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /** Main tabbed pane at the left-hand side. */
     private final JTabbedPane visualizationPane;
 
+    /** Layer around the visualization pane, which can freeze what it shows while a file is being loaded. */
+    private final JLayer<JTabbedPane> visualizationLayer;
+
+    /** Freezes the visualization pane, so it is not painted from a network that is being built on another thread. */
+    private final FreezeUI visualizationFreeze = new FreezeUI();
+
     /** Title of the tab selected at the previous tab change. */
     private String focusedTab;
 
@@ -275,28 +288,40 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /** Whether to disregard changes during loading. */
     private IgnoreChanges ignoreChanges = new IgnoreChanges()
     {
-        /** Ignore changes. */
-        private boolean ignoreChanges;
+        /**
+         * Number of batches in progress. Batches nest, e.g. an include file that is loaded within the loading of a file, and
+         * are started and ended on different threads while loading, hence atomic.
+         */
+        private final AtomicInteger batches = new AtomicInteger();
 
         @Override
         public void startBatch()
         {
-            this.ignoreChanges = true;
+            this.batches.incrementAndGet();
         }
 
         @Override
         public void endBatch()
         {
-            this.ignoreChanges = false;
-            invalidateAndRepaint();
+            if (this.batches.updateAndGet((n) -> Math.max(0, n - 1)) == 0)
+            {
+                invalidateAndRepaint();
+            }
         }
 
         @Override
         public boolean ignoreChanges()
         {
-            return this.ignoreChanges;
+            return this.batches.get() > 0;
         }
     };
+
+    /**
+     * Whether a file is being loaded on a background thread behind a modal dialog. While set, the EDT may not read the data
+     * structure, so callbacks that would do so are skipped; {@link #finishBulk} reconciles everything once the load is
+     * complete.
+     */
+    private volatile boolean loading = false;
 
     /** Whether updates of XsdTreeNode.expanded from tree events are temporarily suppressed. */
     private boolean suppressExpansionStateUpdates = false;
@@ -369,7 +394,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.visualizationPane = new JTabbedPane(JTabbedPane.BOTTOM, JTabbedPane.SCROLL_TAB_LAYOUT);
         this.visualizationPane.setPreferredSize(new Dimension(900, 900));
         this.visualizationPane.setBorder(new LineBorder(Color.BLACK, 0));
-        this.leftRightSplitPane.setLeftComponent(this.visualizationPane);
+        this.visualizationLayer = new JLayer<>(this.visualizationPane, this.visualizationFreeze);
+        this.leftRightSplitPane.setLeftComponent(this.visualizationLayer);
         // Registered before any tab is added, so tab actions run before other tab change handlers.
         this.visualizationPane.addChangeListener((e) ->
         {
@@ -423,7 +449,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             searchWrapper.setVisible(filterActive);
             refreshTreeFilter();
             rightContainer.revalidate();
-            SwingUtilities.invokeLater(() -> restoreSelectionAfterFilterToggle(selectedNode, filterActive));
+            EdtQueue.invokeLater(() -> restoreSelectionAfterFilterToggle(selectedNode, filterActive));
         });
         JPanel controlsContainer = new JPanel();
         controlsContainer.add(Box.createHorizontalStrut(4));
@@ -511,12 +537,15 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         this.evalWrapper.addListener(() ->
         {
-            if (!ignoreChanges())
+            if (!ignoreChanges() && !this.loading)
             {
-                SwingUtilities.invokeLater(() ->
+                EdtQueue.invokeLater(() ->
                 {
                     // because any node value or attribute may become invalid from an expression returning something invalid
-                    invalidateAndRepaint();
+                    if (!this.loading) // a load started after this was queued; finishBulk() invalidates
+                    {
+                        invalidateAndRepaint();
+                    }
                 });
             }
         });
@@ -599,7 +628,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         if (this.treeTable != null && this.treeTable.getTree().getModel() instanceof XsdTreeTableModel model)
         {
             model.refresh();
-            SwingUtilities.invokeLater(() ->
+            EdtQueue.invokeLater(() ->
             {
                 XsdTreeNode root = (XsdTreeNode) model.getRoot();
                 if (root != null)
@@ -934,10 +963,19 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
     /**
      * Invalidate the entire tree and repaint both the tree and attributes table. This method may take a bit of time. Be careful
-     * and conservative in invoking this method on the Swing EDT. Consider invoking with {@link SwingUtilities#invokeLater}.
+     * and conservative in invoking this method on the Swing EDT. Consider invoking with {@link EdtQueue#invokeLater}.
      */
     public void invalidateAndRepaint()
     {
+        if (this.loading)
+        {
+            return; // the data structure is being built on another thread; finishBulk() invalidates once it is complete
+        }
+        if (!SwingUtilities.isEventDispatchThread())
+        {
+            EdtQueue.invokeLater(this::invalidateAndRepaint);
+            return;
+        }
         XsdTreeNodeRoot root = ((XsdTreeTableModel) this.treeTable.getTree().getModel()).getDataRoot();
         if (root != null)
         {
@@ -953,6 +991,10 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public void setStatusLabel(final String label)
     {
+        if (this.loading)
+        {
+            return; // the data structure is being built on another thread; finishBulk() sets the final status afterwards
+        }
         this.statusLabel.setText(label);
     }
 
@@ -1138,7 +1180,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.leftRightSplitPane.setDividerLocation(0.65);
         this.rightSplitPane.setDividerLocation(0.75);
         setAppearance(getAppearance());
-        SwingUtilities.invokeLater(() -> checkAutosave());
+        EdtQueue.invokeLater(this::checkAutosave);
     }
 
     /**
@@ -1342,6 +1384,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.rightSplitPane.setDividerLocation(dividerLocation);
 
         final XsdTreeNodeRoot root = treeModel.getDataRoot();
+        root.setBulkRunner((work) -> runModalBulk(treeModel, work));
         if (this.changesListener != null)
         {
             this.changesListener.destroy();
@@ -1361,9 +1404,25 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         {
             if (request != this.autosaveRequest.get())
             {
-                return;
+                return; // superseded
             }
-            OtsEditor.this.autosave(root);
+            try
+            {
+                // Run on the worker, which also runs file loading, so that autosave never reads the data structure while
+                // it is being built on that thread.
+                this.worker.submit(() ->
+                {
+                    if (request != this.autosaveRequest.get() || this.loading)
+                    {
+                        return; // superseded, or the data structure is being built on another thread
+                    }
+                    OtsEditor.this.autosave(root);
+                });
+            }
+            catch (RuntimeException exception)
+            {
+                // worker has been shut down
+            }
         }, autisaveMs, autisaveMs, TimeUnit.MILLISECONDS);
         setAppearance(getAppearance()); // because of new AppearanceControlTreeTable
     }
@@ -1423,7 +1482,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     public void startUndoActionOnTreeTable()
     {
         // allow selection to update after any events triggering this
-        // SwingUtilities.invokeLater(() ->
+        // EdtQueue.invokeLater(() ->
         // {
         XsdTreeNode node = (XsdTreeNode) this.treeTable.getValueAt(this.treeTable.getSelectedRow(),
                 this.treeTable.convertColumnIndexToView(XsdTreeTableModel.TREE_COLUMN)); // columns may have been moved
@@ -1736,7 +1795,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.fieldListener = new FieldListener(documentListener, popup, field);
 
         // place the pop-up
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(() ->
         {
             Rectangle rectangle = field.getBounds();
             if (rectangle.getWidth() == 0 || rectangle.getHeight() == 0)
@@ -2028,6 +2087,18 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
+     * Returns whether a file is currently being loaded on a background thread. While loading, the data structure is being built
+     * and may only be accessed by the loading thread. Code that is notified of node changes from that thread, or that is
+     * invoked on the EDT meanwhile, should not read or write nodes or Swing components, and can rely on {@code finishBulk} to
+     * bring the editor up to date.
+     * @return whether a file is currently being loaded on a background thread
+     */
+    public boolean isLoading()
+    {
+        return this.loading;
+    }
+
+    /**
      * Load file. On success it is stored in recent files, and the document URI is used as base for relative includes.
      * @param file file to load
      * @param postLoadStatus status message in status bar to show after loading
@@ -2058,7 +2129,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      * imports may no longer work. If includes use {@code builtin:}, such as {@code builtin:gtutypes} the editor will recognize
      * a default resource which can be imported if a file is not saved, or wherever it is saved.
      * <p>
-     * This method should be called using {@link SwingUtilities#invokeLater} to prevent concurrent modification of Swing.
+     * This method should be called using {@link EdtQueue#invokeLater} to prevent concurrent modification of Swing.
      * @param resource resource
      * @throws IOException if the resource cannot be loaded
      */
@@ -2078,51 +2149,308 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     private boolean loadFile(final DocumentResource documentResource, final String postLoadStatus, final URI basePath)
     {
+        Document document;
         try
         {
-            Document document = DocumentReader.open(documentResource);
-            this.undo.setIgnoreChanges(true);
-            this.evalWrapper.setIgnoreEval(true);
-            this.ignoreChanges.startBatch();
+            document = DocumentReader.open(documentResource);
+        }
+        catch (SAXException | IOException | ParserConfigurationException exception)
+        {
+            return false; // nothing has been changed yet
+        }
+
+        // Phase 1, on the EDT: prepare an empty tree and the editor state for a bulk load.
+        this.undo.setIgnoreChanges(true);
+        this.evalWrapper.setIgnoreEval(true);
+        this.ignoreChanges.startBatch();
+        final XsdTreeTableModel model;
+        try
+        {
             initializeTree();
-            // load main tag xml properties that are outside of XML OTS specification, so they can remain in a saved file
-            NamedNodeMap attributes = document.getFirstChild().getAttributes();
-            for (int i = 0; i < attributes.getLength(); i++)
-            {
-                if (this.properties.contains(attributes.item(i).getNodeName()))
-                {
-                    int index = this.properties.indexOf(attributes.item(i).getNodeName());
-                    this.properties.set(index, attributes.item(i).getNodeName());
-                    this.properties.set(index + 1, attributes.item(i).getNodeValue());
-                }
-                else
-                {
-                    this.properties.add(attributes.item(i).getNodeName());
-                    this.properties.add(attributes.item(i).getNodeValue());
-                }
-            }
-            XsdTreeNodeRoot root = ((XsdTreeTableModel) OtsEditor.this.treeTable.getTree().getModel()).getDataRoot();
-            root.setBaseUri(basePath);
-            root.loadXmlNodes(document.getFirstChild());
+            loadRootProperties(document);
+            // get the model after initializeTree(), as that creates a new one
+            model = (XsdTreeTableModel) this.treeTable.getTree().getModel();
+            model.getDataRoot().setBaseUri(basePath);
+        }
+        catch (IOException | RuntimeException exception)
+        {
+            exception.printStackTrace();
+            this.ignoreChanges.endBatch();
+            this.evalWrapper.setIgnoreEval(false);
+            this.undo.setIgnoreChanges(false);
+            EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
+            return false;
+        }
+
+        // Phase 2, behind a modal dialog: build the data structure. The root runs this on a background thread, see
+        // runModalBulk().
+        final XsdTreeNodeRoot root = model.getDataRoot();
+        boolean loaded = false;
+        try
+        {
+            root.runBulk(() -> root.loadXmlNodes(document.getFirstChild()));
+            loaded = true;
+        }
+        catch (RuntimeException exception)
+        {
+            exception.printStackTrace(); // replace by logging
+        }
+        finally
+        {
             // Stop ignoring changes before the evaluator notifies its listeners, so that keyref validation (and coupling) is
             // no longer suppressed when references re-resolve as a result of that notification.
             this.ignoreChanges.endBatch();
             this.evalWrapper.setIgnoreEval(false);
-            this.undo.clear();
-            setUnsavedChanges(false);
-            setStatusLabel(postLoadStatus);
-            this.undo.updateButtons();
-            this.navigation.clear();
-            // knowing/changing the directory may change validation status through imports
-            SwingUtilities.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
-            return true;
         }
-        catch (SAXException | IOException | ParserConfigurationException exception)
+
+        // Phase 3, on the EDT: the data structure is complete (or abandoned).
+        if (!loaded)
+        {
+            resetAfterFailedLoad();
+            return false;
+        }
+        this.undo.clear();
+        setUnsavedChanges(false);
+        setStatusLabel(postLoadStatus);
+        this.undo.updateButtons();
+        this.navigation.clear();
+        // knowing/changing the directory may change validation status through imports
+        EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
+        return true;
+    }
+
+    /**
+     * Runs bulk work that modifies the data structure, such as loading a file or an include file, on a background thread behind
+     * a modal dialog. Must be called on the EDT. The tree model presents an empty tree and ignores events until the work is
+     * done, the editor callbacks that read nodes are skipped, work that listeners post to the EDT is held (see
+     * {@link EdtQueue}), and the visualization is frozen. The EDT only paints the dialog, and what it runs meanwhile does not
+     * reach the data structure. This is installed on the root as its {@code BulkRunner}.
+     * @param model tree table model of the tree that is modified
+     * @param work work to run on a background thread, must not touch Swing
+     */
+    private void runModalBulk(final XsdTreeTableModel model, final Runnable work)
+    {
+        // expanded nodes, as the tree view forgets about them while it is empty
+        List<TreePath> expanded = new ArrayList<>();
+        Object dataRoot = model.getRoot();
+        if (dataRoot != null)
+        {
+            Enumeration<TreePath> paths = this.treeTable.getTree().getExpandedDescendants(new TreePath(dataRoot));
+            while (paths != null && paths.hasMoreElements())
+            {
+                expanded.add(paths.nextElement());
+            }
+        }
+        // Work that listeners post to the EDT while nodes are created (see EdtQueue) is held until the work is complete.
+        EdtQueue.hold();
+        // The visualization is built from the nodes as they are created, and must not be painted meanwhile.
+        this.visualizationFreeze.freeze(this.visualizationPane);
+        model.beginLoading();
+        this.loading = true;
+        this.ignoreChanges.startBatch();
+        boolean completed = false;
+        try
+        {
+            this.dialogs.runModal(work, () -> finishBulk(model, expanded));
+            completed = true;
+        }
+        finally
+        {
+            try
+            {
+                finishBulk(model, expanded); // no-op if runModal already did so
+            }
+            finally
+            {
+                // Held work runs after the current EDT task, i.e. on a finished tree, or is dropped if the work failed.
+                EdtQueue.release(completed);
+            }
+        }
+    }
+
+    /**
+     * Hands the data structure back to the EDT after {@link #runModalBulk}, once the background thread is done. Calling this
+     * when there is no bulk work in progress does nothing.
+     * @param model tree table model that was put in loading state
+     * @param expanded paths that were expanded before the work, to be expanded again
+     */
+    private void finishBulk(final XsdTreeTableModel model, final List<TreePath> expanded)
+    {
+        if (!this.loading)
+        {
+            return;
+        }
+        this.loading = false;
+        try
+        {
+            try
+            {
+                this.ignoreChanges.endBatch(); // if it ends all batches, invalidates and repaints, reading the data structure
+            }
+            finally
+            {
+                // Queued before the model queues restoring its selection, so that runs on an expanded tree.
+                EdtQueue.invokeLater(() -> restoreExpansion(expanded));
+                model.endLoading();
+            }
+        }
+        finally
+        {
+            this.visualizationFreeze.unfreeze(this.visualizationLayer);
+        }
+    }
+
+    /**
+     * Expands the given paths, while suppressing updates to persisted expansion-state flags. Paths of nodes that are no longer
+     * in the tree are ignored.
+     * @param paths paths to expand
+     */
+    private void restoreExpansion(final List<TreePath> paths)
+    {
+        boolean topLevel = !this.suppressExpansionStateUpdates;
+        if (topLevel)
+        {
+            this.suppressExpansionStateUpdates = true;
+        }
+        try
+        {
+            for (TreePath path : paths)
+            {
+                this.treeTable.getTree().expandPath(path);
+            }
+        }
+        finally
+        {
+            if (topLevel)
+            {
+                this.suppressExpansionStateUpdates = false;
+            }
+        }
+    }
+
+    /**
+     * Layer UI that, while frozen, paints a snapshot of the view instead of the view itself. As {@code JLayer} is a painting
+     * origin, this also stops paints that are requested by the view's own children, and paints caused by the window system.
+     */
+    private static final class FreezeUI extends LayerUI<JTabbedPane>
+    {
+        /** Serialization version UID. */
+        private static final long serialVersionUID = 20260607L;
+
+        /** Whether the view is frozen. */
+        private boolean frozen;
+
+        /** Snapshot of the view at the time it was frozen, may be {@code null}. */
+        private BufferedImage snapshot;
+
+        /**
+         * Freezes the view. Must be called on the EDT while nothing else modifies what the view shows.
+         * @param view view to freeze
+         */
+        void freeze(final JComponent view)
+        {
+            this.snapshot = null;
+            if (view.getWidth() > 0 && view.getHeight() > 0)
+            {
+                BufferedImage image = new BufferedImage(view.getWidth(), view.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D graphics = image.createGraphics();
+                try
+                {
+                    view.paint(graphics);
+                    this.snapshot = image;
+                }
+                finally
+                {
+                    graphics.dispose();
+                }
+            }
+            this.frozen = true;
+        }
+
+        /**
+         * Unfreezes the view and repaints it. Must be called on the EDT.
+         * @param layer layer holding this UI
+         */
+        void unfreeze(final JLayer<?> layer)
+        {
+            this.frozen = false;
+            this.snapshot = null;
+            layer.repaint();
+        }
+
+        @Override
+        public void paint(final Graphics g, final JComponent c)
+        {
+            if (!this.frozen)
+            {
+                super.paint(g, c);
+                return;
+            }
+            Graphics2D graphics = (Graphics2D) g.create();
+            try
+            {
+                if (this.snapshot != null)
+                {
+                    graphics.drawImage(this.snapshot, 0, 0, null);
+                }
+                else
+                {
+                    graphics.setColor(c.getBackground());
+                    graphics.fillRect(0, 0, c.getWidth(), c.getHeight());
+                }
+            }
+            finally
+            {
+                graphics.dispose();
+            }
+        }
+    }
+
+    /**
+     * Resets the editor to an empty tree after a load failed halfway. Otherwise the user might save the partially loaded tree
+     * over the original file.
+     */
+    private void resetAfterFailedLoad()
+    {
+        this.ignoreChanges.startBatch();
+        try
+        {
+            initializeTree();
+        }
+        catch (IOException exception)
+        {
+            exception.printStackTrace(); // keep the existing tree; nothing more can be done
+        }
+        finally
         {
             this.ignoreChanges.endBatch();
-            this.evalWrapper.setIgnoreEval(false);
-            SwingUtilities.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
-            return false;
+        }
+        this.undo.clear();
+        setUnsavedChanges(false);
+        this.undo.updateButtons();
+        this.navigation.clear();
+    }
+
+    /**
+     * Loads main tag xml properties that are outside of XML OTS specification, so they can remain in a saved file.
+     * @param document loaded document
+     */
+    private void loadRootProperties(final Document document)
+    {
+        NamedNodeMap attributes = document.getFirstChild().getAttributes();
+        for (int i = 0; i < attributes.getLength(); i++)
+        {
+            if (this.properties.contains(attributes.item(i).getNodeName()))
+            {
+                int index = this.properties.indexOf(attributes.item(i).getNodeName());
+                this.properties.set(index, attributes.item(i).getNodeName());
+                this.properties.set(index + 1, attributes.item(i).getNodeValue());
+            }
+            else
+            {
+                this.properties.add(attributes.item(i).getNodeName());
+                this.properties.add(attributes.item(i).getNodeValue());
+            }
         }
     }
 

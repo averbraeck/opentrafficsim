@@ -9,7 +9,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import javax.swing.SwingUtilities;
 import javax.swing.tree.TreePath;
 
 import org.djutils.eval.Eval;
@@ -80,6 +79,13 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     /** Whether changes should be ignored, e.g. while loading a file. */
     private final IgnoreChanges ignoreChanges;
 
+    /**
+     * Whether a bulk load is in progress on another thread. While set, this model presents an empty tree to Swing, suppresses
+     * all tree model events, and does not read or write any {@code XsdTreeNode}. Use {@link #beginLoading()} and
+     * {@link #endLoading()} rather than setting this field directly, as those also reset the state of the tree view.
+     */
+    private volatile boolean loading;
+
     /** Whether filtering is enabled from the UI. */
     private final Supplier<Boolean> filterEnabled;
 
@@ -129,7 +135,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         if (!Objects.equal(potentialRoot, this.root))
         {
             this.root = potentialRoot;
-            fireTreeStructureChanged(this, new Object[] {this.root}, null, null);
+            fireTreeStructureChangedIfNotLoading(this, new Object[] {this.root}, null, null);
         }
     }
 
@@ -175,6 +181,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     public void refresh()
     {
+        if (this.loading)
+        {
+            return; // the tree is shown empty; endLoading() refreshes
+        }
         this.inserted.clear();
         if (this.root != null)
         {
@@ -182,13 +192,118 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         }
         if (this.root != null)
         {
+            fireTreeStructureChangedIfNotLoading(this, new Object[] {this.root}, null, null);
+        }
+    }
+
+    /**
+     * Starts a bulk load, during which the data structure is modified on another thread. This must be called on the event
+     * dispatch thread, before the data structure is touched. From here until {@link #endLoading()}, the model presents an empty
+     * tree to Swing, so that paints triggered by e.g. a modal dialog never reach nodes that are being modified. All tree model
+     * events are suppressed, and node events from the data structure are ignored.
+     */
+    public void beginLoading()
+    {
+        if (this.loading)
+        {
+            return;
+        }
+        this.loading = true; // from here getRoot() returns null
+        if (this.root != null)
+        {
+            // Make the tree view drop its layout cache, which holds the nodes that are about to change. This bypasses the
+            // event suppression, and rebuilds the view from the (now empty) model.
             fireTreeStructureChanged(this, new Object[] {this.root}, null, null);
+        }
+    }
+
+    /**
+     * Ends a bulk load. This must be called on the event dispatch thread, after the data structure is no longer modified by
+     * other threads. The tree view is rebuilt from the loaded data structure. The selected node is selected again if it is
+     * still in the tree.
+     */
+    public void endLoading()
+    {
+        if (!this.loading)
+        {
+            return;
+        }
+        this.loading = false;
+        refresh();
+        // the view needs to catch up with the refresh (and with expansion, see the editor) before a selection can be restored
+        EdtQueue.invokeLater(this::restoreSelection);
+    }
+
+    /**
+     * Returns whether a bulk load is in progress.
+     * @return whether a bulk load is in progress
+     */
+    public boolean isLoading()
+    {
+        return this.loading;
+    }
+
+    @Override
+    public Object getRoot()
+    {
+        return this.loading ? null : super.getRoot();
+    }
+
+    /**
+     * Fire {@link #fireTreeNodesInserted} if {@link #loading loading=false}.
+     * @param source The source of the event
+     * @param path The tree path
+     * @param childIndices The child indices
+     * @param children The children
+     */
+    private void fireTreeNodesInsertedIfNotLoading(final Object source, final Object[] path, final int[] childIndices,
+            final Object[] children)
+    {
+        if (!this.loading)
+        {
+            fireTreeNodesInserted(source, path, childIndices, children);
+        }
+    }
+
+    /**
+     * Fire {@link #fireTreeNodesRemoved} if {@link #loading loading=false}.
+     * @param source The source of the event
+     * @param path The tree path
+     * @param childIndices The child indices
+     * @param children The children
+     */
+    private void fireTreeNodesRemovedIfNotLoading(final Object source, final Object[] path, final int[] childIndices,
+            final Object[] children)
+    {
+        if (!this.loading)
+        {
+            fireTreeNodesRemoved(source, path, childIndices, children);
+        }
+    }
+
+    /**
+     * Fire {@link #fireTreeStructureChanged} if {@link #loading loading=false}.
+     * @param source The source of the event
+     * @param path The tree path
+     * @param childIndices The child indices
+     * @param children The children
+     */
+    private void fireTreeStructureChangedIfNotLoading(final Object source, final Object[] path, final int[] childIndices,
+            final Object[] children)
+    {
+        if (!this.loading)
+        {
+            fireTreeStructureChanged(source, path, childIndices, children);
         }
     }
 
     @Override
     public void notify(final Event event)
     {
+        if (this.loading)
+        {
+            return; // may be called from the loading thread; nothing here may touch nodes or Swing
+        }
         if (this.ignoreChanges != null && this.ignoreChanges.ignoreChanges())
         {
             return; // bulk changes, e.g. loading a file, are followed by a refresh
@@ -231,7 +346,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             // The tree table defers its table data change, and clears its selection when processing it. Restore the selection
             // only after a structural change by the above events.
-            SwingUtilities.invokeLater(this::restoreSelection);
+            EdtQueue.invokeLater(this::restoreSelection);
         }
     }
 
@@ -266,12 +381,12 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         }
         try
         {
-            fireTreeNodesInserted(this, path, new int[] {index}, new Object[] {node});
+            fireTreeNodesInsertedIfNotLoading(this, path, new int[] {index}, new Object[] {node});
         }
         catch (IndexOutOfBoundsException ex)
         {
             // fallback; we do not want the GUI to hang over this -- there is a hole somewhere in the registration
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
         }
     }
 
@@ -303,12 +418,12 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         }
         try
         {
-            fireTreeNodesRemoved(this, path, new int[] {index}, new Object[] {node});
+            fireTreeNodesRemovedIfNotLoading(this, path, new int[] {index}, new Object[] {node});
         }
         catch (IndexOutOfBoundsException ex)
         {
             // fallback; we do not want the GUI to hang over this -- there is a hole somewhere in the registration
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
         }
     }
 
@@ -385,16 +500,16 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
                 {
                     if (index >= 0)
                     {
-                        fireTreeNodesRemoved(this, parentPath, new int[] {index}, new Object[] {previous});
+                        fireTreeNodesRemovedIfNotLoading(this, parentPath, new int[] {index}, new Object[] {previous});
                     }
                     else
                     {
-                        fireTreeStructureChanged(this, parentPath, null, null);
+                        fireTreeStructureChangedIfNotLoading(this, parentPath, null, null);
                     }
                 }
                 catch (IndexOutOfBoundsException ex)
                 {
-                    fireTreeStructureChanged(this, parentPath, null, null);
+                    fireTreeStructureChangedIfNotLoading(this, parentPath, null, null);
                 }
             }
             return;
@@ -429,18 +544,18 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             if (removedPrevious)
             {
-                fireTreeNodesRemoved(this, path, new int[] {index}, new Object[] {previous});
+                fireTreeNodesRemovedIfNotLoading(this, path, new int[] {index}, new Object[] {previous});
             }
             if (removedPrevious || !this.inserted.contains(selected))
             {
                 markInserted(selected);
-                fireTreeNodesInserted(this, path, new int[] {index}, new Object[] {selected});
+                fireTreeNodesInsertedIfNotLoading(this, path, new int[] {index}, new Object[] {selected});
             }
         }
         catch (IndexOutOfBoundsException ex)
         {
             // fallback; we do not want the GUI to hang over this -- there is a hole somewhere in the registration
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
         }
     }
 
@@ -458,7 +573,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         }
         if (path != null)
         {
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
         }
     }
 
@@ -482,18 +597,18 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         }
         if (isFilterActive())
         {
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
             return;
         }
         try
         {
-            fireTreeNodesRemoved(this, path, new int[] {oldIndex}, new Object[] {node});
-            fireTreeNodesInserted(this, path, new int[] {newIndex}, new Object[] {node});
+            fireTreeNodesRemovedIfNotLoading(this, path, new int[] {oldIndex}, new Object[] {node});
+            fireTreeNodesInsertedIfNotLoading(this, path, new int[] {newIndex}, new Object[] {node});
         }
         catch (IndexOutOfBoundsException ex)
         {
             // fallback; we do not want the GUI to hang over this -- there is a hole somewhere in the registration
-            fireTreeStructureChanged(this, path, null, null);
+            fireTreeStructureChangedIfNotLoading(this, path, null, null);
         }
     }
 
@@ -508,9 +623,9 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         this.restoringSelection = true;
         try
         {
-            if (this.treeTable == null || this.selectedNode == null)
+            if (this.loading || this.treeTable == null || this.selectedNode == null)
             {
-                return;
+                return; // a restore queued before loading started is dropped
             }
             if (this.ignoreChanges != null && this.ignoreChanges.ignoreChanges())
             {
@@ -628,7 +743,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     private List<XsdTreeNode> visibleChildren(final XsdTreeNode parent)
     {
-        if (parent == null || !parent.isActive())
+        if (this.loading || parent == null || !parent.isActive())
         {
             return Collections.emptyList();
         }
@@ -749,7 +864,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     private Object[] pathTo(final XsdTreeNode node)
     {
-        if (node == null || this.root == null)
+        if (this.loading || node == null || this.root == null)
         {
             return null;
         }
@@ -800,6 +915,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return node; // required for tree view of column 0
         }
+        if (this.loading)
+        {
+            return "";
+        }
         if (column == ID_COLUMN)
         {
             if (((XsdTreeNode) node).isIdentifiable())
@@ -837,6 +956,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     @Override
     public Object getChild(final Object parent, final int index)
     {
+        if (this.loading)
+        {
+            return null; // the tree is shown empty, so Swing has no reason to ask
+        }
         return visibleChildren((XsdTreeNode) parent).get(index);
     }
 
@@ -849,6 +972,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     @Override
     public boolean isCellEditable(final Object node, final int column)
     {
+        if (this.loading)
+        {
+            return false;
+        }
         if (column == TREE_COLUMN)
         {
             return true; // required for tree in column 0
@@ -877,6 +1004,10 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     public void setValueAt(final Object aValue, final Object node, final int column, final boolean force)
     {
+        if (this.loading)
+        {
+            return;
+        }
         XsdTreeNode treeNode = (XsdTreeNode) node;
         String value = aValue == null ? null : aValue.toString();
         if (column == ID_COLUMN)

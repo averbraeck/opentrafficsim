@@ -4,10 +4,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 import javax.swing.JComboBox;
+import javax.swing.SwingUtilities;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.opentrafficsim.base.OtsRuntimeException;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.ScenarioWrapper;
 import org.opentrafficsim.editor.XsdPaths;
@@ -44,6 +46,9 @@ public class ChangesListener implements EventListener
     /** Sub-listener to update scenario name as the user types. */
     private final EventListener scenarioNameListener;
 
+    /** Whether this listener has been destroyed. Deferred work checks this, as it may run after a new file was initialized. */
+    private volatile boolean destroyed;
+
     /**
      * Constructor.
      * @param editor editor.
@@ -54,7 +59,7 @@ public class ChangesListener implements EventListener
     {
         this.editor = editor;
         this.scenario = scenario;
-        this.scenarioNameListener = (event) -> this.scenario.repaint();
+        this.scenarioNameListener = (event) -> runOnEdt(this.scenario::repaint);
         this.subscriptions.add(Subscriptions.subtree(root, this, Subscriptions.NODE_EVENT_TYPES));
         this.subscriptions.add(Subscriptions.created(root, (node) -> true, this::nodeCreated));
         this.subscriptions.add(Subscriptions.removed(root, (node) -> true, this::nodeRemoved));
@@ -65,6 +70,7 @@ public class ChangesListener implements EventListener
      */
     public void destroy()
     {
+        this.destroyed = true;
         this.subscriptions.close();
         for (AutoCloseable subscription : this.scenarioNameSubscriptions.values())
         {
@@ -81,18 +87,7 @@ public class ChangesListener implements EventListener
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
             if (node.getPathString().equals(XsdPaths.SCENARIO))
             {
-                for (int i = 0; i < this.scenario.getItemCount(); i++)
-                {
-                    ScenarioWrapper scenarioWrapper = this.scenario.getItemAt(i);
-                    if (scenarioWrapper.isScenario(node))
-                    {
-                        ScenarioWrapper selected = this.scenario.getItemAt(this.scenario.getSelectedIndex());
-                        this.scenario.removeItemAt(i);
-                        this.scenario.insertItemAt(scenarioWrapper, node.getParent().getChildren().indexOf(node));
-                        this.scenario.setSelectedItem(selected);
-                        break;
-                    }
-                }
+                runOnEdt(() -> moveScenario(node));
             }
         }
         else if (event.getType().equals(XsdTreeNode.ACTIVATION_CHANGED))
@@ -102,23 +97,53 @@ public class ChangesListener implements EventListener
             if (node.getPathString().equals(XsdPaths.SCENARIOS))
             {
                 boolean activated = (boolean) content[1];
-                for (XsdTreeNode child : node.getChildren())
-                {
-                    if (child.getNodeName().equals("Scenario"))
-                    {
-                        if (activated)
-                        {
-                            insertScenario(child);
-                        }
-                        else
-                        {
-                            removeScenario(child);
-                        }
-                    }
-                }
+                runOnEdt(() -> updateActivatedScenarios(node, activated));
             }
         }
         this.editor.setUnsavedChanges(true);
+    }
+
+    /**
+     * Moves a scenario in the drop down list after the node was moved in the tree.
+     * @param node scenario node Ots.Scenarios.Scenario.
+     */
+    private void moveScenario(final XsdTreeNode node)
+    {
+        for (int i = 0; i < this.scenario.getItemCount(); i++)
+        {
+            ScenarioWrapper scenarioWrapper = this.scenario.getItemAt(i);
+            if (scenarioWrapper.isScenario(node))
+            {
+                ScenarioWrapper selected = this.scenario.getItemAt(this.scenario.getSelectedIndex());
+                this.scenario.removeItemAt(i);
+                this.scenario.insertItemAt(scenarioWrapper, node.getParent().getChildren().indexOf(node));
+                this.scenario.setSelectedItem(selected);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Adds or removes the scenario nodes of a scenarios node to or from the drop down list.
+     * @param node scenarios node Ots.Scenarios.
+     * @param activated whether the scenarios node was activated or deactivated.
+     */
+    private void updateActivatedScenarios(final XsdTreeNode node, final boolean activated)
+    {
+        for (XsdTreeNode child : node.getChildren())
+        {
+            if (child.getNodeName().equals("Scenario"))
+            {
+                if (activated)
+                {
+                    insertScenario(child);
+                }
+                else
+                {
+                    removeScenario(child);
+                }
+            }
+        }
     }
 
     /**
@@ -129,7 +154,7 @@ public class ChangesListener implements EventListener
     {
         if (node.getPathString().equals(XsdPaths.SCENARIO))
         {
-            insertScenario(node);
+            runOnEdt(() -> insertScenario(node));
         }
         this.editor.setUnsavedChanges(true);
     }
@@ -142,9 +167,34 @@ public class ChangesListener implements EventListener
     {
         if (node.getPathString().equals(XsdPaths.SCENARIO))
         {
-            removeScenario(node);
+            runOnEdt(() -> removeScenario(node));
         }
         this.editor.setUnsavedChanges(true);
+    }
+
+    /**
+     * Runs work that touches the drop down list on the EDT. While a file is loading on a background thread, the work is held
+     * until the load is complete (see {@link EdtQueue}), as it reads the data structure. Work is ignored if this listener was
+     * destroyed meanwhile, e.g. because a new file was initialized.
+     * @param runnable work to run on the EDT.
+     */
+    private void runOnEdt(final Runnable runnable)
+    {
+        Runnable guarded = () ->
+        {
+            if (!this.destroyed)
+            {
+                runnable.run();
+            }
+        };
+        if (this.editor.isLoading() || !SwingUtilities.isEventDispatchThread())
+        {
+            EdtQueue.invokeLater(guarded);
+        }
+        else
+        {
+            guarded.run();
+        }
     }
 
     /**

@@ -1,12 +1,12 @@
 package org.opentrafficsim.editor;
 
-import javax.swing.SwingUtilities;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.djutils.exceptions.Throw;
 
 /**
- * Coalesced running. Upon a {@link #request}, execution of the runnable is scheduled using {@link SwingUtilities#invokeLater}.
- * If multiple requests arrive before execution, then they are coalesced in to a single execution.
+ * Coalesced running. Upon a {@link #request}, execution of the runnable is scheduled using {@link EdtQueue#invokeLater}. If
+ * multiple requests arrive before execution, then they are coalesced in to a single execution.
  * <p>
  * Copyright (c) 2026-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved.<br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -16,7 +16,7 @@ public class Coalesced
 {
 
     /** Whether running is currently scheduled. */
-    private boolean scheduled;
+    private final AtomicBoolean scheduled = new AtomicBoolean();
 
     /** Runnable. */
     private final Runnable runnable;
@@ -36,15 +36,30 @@ public class Coalesced
      */
     public void request()
     {
-        if (this.scheduled)
+        if (!this.scheduled.compareAndSet(false, true))
         {
             return;
         }
-        this.scheduled = true;
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
         {
-            this.scheduled = false;
-            this.runnable.run();
+            @Override
+            public void run()
+            {
+                try
+                {
+                    Coalesced.this.runnable.run();
+                }
+                finally
+                {
+                    Coalesced.this.scheduled.set(false);
+                }
+            }
+
+            @Override
+            public void discard()
+            {
+                Coalesced.this.scheduled.set(false);
+            }
         });
     }
 

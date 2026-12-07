@@ -7,12 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import javax.swing.SwingUtilities;
-
 import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.event.Event;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.ChildNodeFinder;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.extensions.Adapters;
@@ -70,7 +69,7 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
                             (event) -> stripeChanged(n, event), Subscriptions.NODE_EVENT_TYPES));
             return binding;
         });
-        SwingUtilities.invokeLater(stripeBinding::rebind);
+        EdtQueue.invokeLater(stripeBinding::rebind);
         fireChange();
     }
 
@@ -88,7 +87,7 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
             NodeBinding binding = this.stripeBindings.get(stripe);
             if (binding != null)
             {
-                SwingUtilities.invokeLater(binding::rebind);
+                EdtQueue.invokeLater(binding::rebind);
             }
         }
         fireChange();

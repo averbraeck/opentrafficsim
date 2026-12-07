@@ -782,9 +782,20 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
-     * Assures children are present. If a child has minOccurs &gt; 1, additional child nodes are added. Result is cached.
+     * Assures children are present. If a child has minOccurs &gt; 1, additional child nodes are added. Result is cached. An
+     * include file is loaded without a modal dialog, as this method may be invoked from anywhere, including while painting.
      */
     protected void assureChildren()
+    {
+        assureChildren(false);
+    }
+
+    /**
+     * Assures children are present. If a child has minOccurs &gt; 1, additional child nodes are added. Result is cached.
+     * @param allowModal whether an include file may be loaded behind a modal dialog (see {@link XsdTreeNodeRoot#runBulk}); only
+     *            allow this from user actions, never from getters
+     */
+    private void assureChildren(final boolean allowModal)
     {
         if (this.children != null)
         {
@@ -810,36 +821,20 @@ public class XsdTreeNode extends LocalEventProducer
             if (documentResource != null)
             {
                 XsdTreeNodeRoot root = getRoot();
-                root.startBatch();
-                try
+                final DocumentResource resource = documentResource;
+                boolean[] handled = new boolean[1];
+                Runnable load = () -> handled[0] = loadInclude(resource);
+                if (allowModal)
                 {
-                    Document document = DocumentReader.open(documentResource);
-                    Node xsdIncludeNode = document.getFirstChild();
-                    String nameXml = xsdIncludeNode.getNodeName().replace("ots:", "");
-                    // Load the include file in to a node with semantics equal to a sibling with the same name. E.g. an include
-                    // with a main <ots:GtuTypes> tag can be loaded by an include next to a GtuTypes node.
-                    for (XsdTreeNode sibling : this.parent.children)
-                    {
-                        if (sibling.isRelevantNode(nameXml))
-                        {
-                            XsdTreeNode child =
-                                    new XsdTreeNode(this, sibling.xsdNode, sibling.hiddenNodes, sibling.referringXsdNode);
-                            child.isIncluded = true;
-                            this.children.add(child);
-                            getRoot().fireEvent(XsdTreeNodeRoot.NODE_CREATED,
-                                    new Object[] {child, child.parent, child.parent.children.indexOf(child)});
-                            child.loadXmlNodes(xsdIncludeNode);
-                            return;
-                        }
-                    }
+                    root.runBulk(load);
                 }
-                catch (SAXException | IOException | ParserConfigurationException exception)
+                else
+                {
+                    root.runBatch(load);
+                }
+                if (handled[0])
                 {
                     return;
-                }
-                finally
-                {
-                    root.endBatch();
                 }
             }
         }
@@ -866,6 +861,43 @@ public class XsdTreeNode extends LocalEventProducer
                 index++;
             }
         }
+    }
+
+    /**
+     * Loads an include file in to a child of this include node. This may run on a background thread, and does not suppress
+     * changes; that is up to the invoker.
+     * @param documentResource include file
+     * @return {@code true} if the include was loaded or failed to load, {@code false} if there is no node with which the
+     *         include can be loaded and children should be added as for any other node
+     */
+    private boolean loadInclude(final DocumentResource documentResource)
+    {
+        try
+        {
+            Document document = DocumentReader.open(documentResource);
+            Node xsdIncludeNode = document.getFirstChild();
+            String nameXml = xsdIncludeNode.getNodeName().replace("ots:", "");
+            // Load the include file in to a node with semantics equal to a sibling with the same name. E.g. an include
+            // with a main <ots:GtuTypes> tag can be loaded by an include next to a GtuTypes node.
+            for (XsdTreeNode sibling : this.parent.children)
+            {
+                if (sibling.isRelevantNode(nameXml))
+                {
+                    XsdTreeNode child = new XsdTreeNode(this, sibling.xsdNode, sibling.hiddenNodes, sibling.referringXsdNode);
+                    child.isIncluded = true;
+                    this.children.add(child);
+                    getRoot().fireEvent(XsdTreeNodeRoot.NODE_CREATED,
+                            new Object[] {child, child.parent, child.parent.children.indexOf(child)});
+                    child.loadXmlNodes(xsdIncludeNode);
+                    return true;
+                }
+            }
+        }
+        catch (SAXException | IOException | ParserConfigurationException exception)
+        {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -1040,7 +1072,7 @@ public class XsdTreeNode extends LocalEventProducer
             {
                 removeChildren();
                 this.children = null;
-                assureChildren();
+                assureChildren(true); // user changed the file; may load behind a modal dialog
             }
             invalidate();
             fireEvent(ATTRIBUTE_CHANGED, new Object[] {this, getAttributeNameByIndex(index), previous});

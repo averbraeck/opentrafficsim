@@ -6,7 +6,6 @@ import java.util.LinkedList;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 
 /**
  * Navigation through coupled nodes.
@@ -119,7 +118,7 @@ public class Navigation
                 return;
             }
             // later to allow setHighlight to take effect through the tree change listeners
-            SwingUtilities.invokeLater(() -> Navigation.this.editor.show(bNode, bAttribute));
+            EdtQueue.invokeLater(() -> Navigation.this.editor.show(bNode, bAttribute));
             if (Navigation.this.backNode.isEmpty())
             {
                 putValue(NAME, "Go back");
@@ -181,7 +180,7 @@ public class Navigation
                 }
                 Navigation.this.editor.setHighlight(null);
                 // later to allow setHighlight to take effect through the tree change listeners
-                SwingUtilities.invokeLater(() -> Navigation.this.editor.show(cNode, null));
+                EdtQueue.invokeLater(() -> Navigation.this.editor.show(cNode, null));
             }
         }
     };

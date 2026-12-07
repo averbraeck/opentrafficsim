@@ -18,7 +18,6 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
-import javax.swing.SwingUtilities;
 
 import org.djunits.value.vdouble.scalar.Direction;
 import org.djunits.value.vdouble.scalar.Length;
@@ -27,6 +26,7 @@ import org.djutils.draw.point.Point2d;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.base.geometry.OtsGeometryUtil;
 import org.opentrafficsim.core.geometry.BezierCubic2d;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdPaths;
@@ -582,7 +582,7 @@ final class MapContextActions
         {
             return;
         }
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(() ->
         {
             MapData data = map.getData(linkNode).orElse(null);
             if (!(data instanceof MapLinkData linkData) || !linkData.isValid())
@@ -613,7 +613,7 @@ final class MapContextActions
         {
             return;
         }
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(() ->
         {
             Set<XsdTreeNode> visited = new HashSet<>();
             for (MapLinkData linkData : getAttachedLinks(map, node))
@@ -662,7 +662,7 @@ final class MapContextActions
         {
             return;
         }
-        SwingUtilities.invokeLater(() ->
+        EdtQueue.invokeLater(() ->
         {
             for (MapLinkData linkData : getAttachedLinks(map, node))
             {

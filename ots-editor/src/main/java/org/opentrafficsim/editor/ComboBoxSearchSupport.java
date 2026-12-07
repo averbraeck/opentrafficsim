@@ -210,7 +210,7 @@ public final class ComboBoxSearchSupport
         }
         this.popup.setLocation(x, y);
         this.popup.setVisible(true);
-        SwingUtilities.invokeLater(() -> this.searchField.requestFocusInWindow());
+        EdtQueue.invokeLater(() -> this.searchField.requestFocusInWindow());
     }
 
     /**

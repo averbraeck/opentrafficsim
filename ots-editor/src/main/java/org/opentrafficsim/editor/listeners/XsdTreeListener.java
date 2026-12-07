@@ -23,6 +23,7 @@ import javax.swing.tree.TreePath;
 import org.opentrafficsim.editor.Actions;
 import org.opentrafficsim.editor.AttributesTableModel;
 import org.opentrafficsim.editor.DocumentReader;
+import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdOption;
@@ -45,8 +46,8 @@ import de.javagl.treetable.JTreeTable;
  * <li>Shows actions pop-up when richt-clicking a node.</li>
  * <li>Changes the label of the expand/collapse action between collapsed (Expand) or expanded (Collapse) nodes.</li>
  * </ul>
- * Coupling and cross-view fan-out are handled centrally by {@code EditorSelectionModel}, which keeps coupling live by
- * listening to selected-node attribute/value changes.
+ * Coupling and cross-view fan-out are handled centrally by {@code EditorSelectionModel}, which keeps coupling live by listening
+ * to selected-node attribute/value changes.
  * <p>
  * The actions pop-up has key accelerators that are only active with the pop-up menu shown. These accelerators are also defined
  * in {@code XsdTreeKeyListener} such that key combinations perform these actions without the pop-up menu.
@@ -153,7 +154,7 @@ public class XsdTreeListener extends MouseAdapter implements TreeSelectionListen
                 && !this.editor.isSuppressingExpansionStateUpdates())
         {
             // The arrow click expands one level by default; in filtered mode we expand the full visible branch.
-            SwingUtilities.invokeLater(() -> Actions.deepExpandVisibleDescendants(this.treeTable, event.getPath()));
+            EdtQueue.invokeLater(() -> Actions.deepExpandVisibleDescendants(this.treeTable, event.getPath()));
         }
     }
 
