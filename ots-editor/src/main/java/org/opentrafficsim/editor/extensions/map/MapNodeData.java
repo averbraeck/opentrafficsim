@@ -280,10 +280,16 @@ public class MapNodeData extends MapData implements NodeData, EventListener
             setInvalid();
             return;
         }
-        this.location = new DirectedPoint2d(this.coordinate, this.direction == null ? 0.0 : this.direction.si);
+        DirectedPoint2d point = new DirectedPoint2d(this.coordinate, this.direction == null ? 0.0 : this.direction.si);
+        if (point.equals(this.location))
+        {
+            return;
+        }
+        this.location = point;
         this.absoluteContour = OtsShape.boundsAsAbsoluteContour(this);
         this.relativeContour =
                 new Polygon2d(0.0, OtsShape.toRelativeTransform(this.location).transform(this.absoluteContour.iterator()));
+        setColor();
         setValid();
     }
 
