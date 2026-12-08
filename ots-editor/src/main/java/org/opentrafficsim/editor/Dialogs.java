@@ -235,7 +235,7 @@ public class Dialogs
      * @param work work to do on a background thread; must not touch Swing or any state that the EDT reads meanwhile
      * @param onDone runs on the EDT after the dialog is disposed, also if the work failed; may be {@code null}
      */
-    public void runModal(final Runnable work, final Runnable onDone)
+    void runModal(final Runnable work, final Runnable onDone)
     {
         if (!SwingUtilities.isEventDispatchThread())
         {
@@ -257,7 +257,7 @@ public class Dialogs
         AtomicReference<Throwable> failure = new AtomicReference<>();
         try
         {
-            this.editor.scheduleWork(() ->
+            this.editor.getWorker().scheduleWork(() ->
             {
                 try
                 {
@@ -269,6 +269,7 @@ public class Dialogs
                 }
                 finally
                 {
+                    // This should NOT run on EdtQueue, hence SwingUtilities.invokeLater() rather than EdtQueue.invokeLater().
                     SwingUtilities.invokeLater(dialog::dispose);
                 }
             });
@@ -308,7 +309,7 @@ public class Dialogs
      * Runs work on a background thread while a modal loading dialog blocks the editor.
      * @param work work to do on a background thread
      */
-    public void runModal(final Runnable work)
+    void runModal(final Runnable work)
     {
         runModal(work, null);
     }

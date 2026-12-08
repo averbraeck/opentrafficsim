@@ -1202,7 +1202,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             }
         }
 
-        this.editor.scheduleWork(() ->
+        this.editor.getWorker().scheduleWork(() ->
         {
             List<Icon> result = new ArrayList<>(iconData.size());
             try

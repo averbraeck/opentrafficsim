@@ -29,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -186,8 +185,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /** Standard square button dimension. */
     private static final Dimension BUTTON_DIMENSION = new Dimension(24, 24);
 
-    /** Worker for off-EDT calculation work. */
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Worker for off-EDT calculation work and/or bulk work. */
+    private final Worker worker = new Worker();
 
     /** Indent for first item shown in drop-down. */
     private int dropdownIndent = 0;
@@ -284,44 +283,6 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
     /** Undo unit, storing all actions. */
     private Undo undo;
-
-    /** Whether to disregard changes during loading. */
-    private IgnoreChanges ignoreChanges = new IgnoreChanges()
-    {
-        /**
-         * Number of batches in progress. Batches nest, e.g. an include file that is loaded within the loading of a file, and
-         * are started and ended on different threads while loading, hence atomic.
-         */
-        private final AtomicInteger batches = new AtomicInteger();
-
-        @Override
-        public void startBatch()
-        {
-            this.batches.incrementAndGet();
-        }
-
-        @Override
-        public void endBatch()
-        {
-            if (this.batches.updateAndGet((n) -> Math.max(0, n - 1)) == 0)
-            {
-                invalidateAndRepaint();
-            }
-        }
-
-        @Override
-        public boolean ignoreChanges()
-        {
-            return this.batches.get() > 0;
-        }
-    };
-
-    /**
-     * Whether a file is being loaded on a background thread behind a modal dialog. While set, the EDT may not read the data
-     * structure, so callbacks that would do so are skipped; {@link #finishBulk} reconciles everything once the load is
-     * complete.
-     */
-    private volatile boolean loading = false;
 
     /** Whether updates of XsdTreeNode.expanded from tree events are temporarily suppressed. */
     private boolean suppressExpansionStateUpdates = false;
@@ -485,8 +446,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         setTreeUI();
 
         // empty tree table
-        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this.ignoreChanges, this.evalWrapper,
-                this.searchToggle::isSelected, this.search::getText, () -> (String) this.searchColumn.getSelectedItem());
+        XsdTreeTableModel emptyModel = new XsdTreeTableModel(null, this.evalWrapper, this.searchToggle::isSelected,
+                this.search::getText, () -> (String) this.searchColumn.getSelectedItem(), this.worker);
         this.treeTable = new AppearanceControlTreeTable(emptyModel);
         emptyModel.setTreeTable(this.treeTable);
         XsdTreeTableModel.applyColumnWidth(this.treeTable);
@@ -537,12 +498,12 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         this.evalWrapper.addListener(() ->
         {
-            if (!ignoreChanges() && !this.loading)
+            if (!this.worker.bulkWork() && !this.worker.modalBulk)
             {
                 EdtQueue.invokeLater(() ->
                 {
                     // because any node value or attribute may become invalid from an expression returning something invalid
-                    if (!this.loading) // a load started after this was queued; finishBulk() invalidates
+                    if (!this.worker.modalBulk) // modal bulk work started after this was queued; finishModalBulk() invalidates
                     {
                         invalidateAndRepaint();
                     }
@@ -596,7 +557,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         playScenario.addActionListener((a) -> runBatch(false));
         controlsContainer.add(playScenario);
         JButton playAll = new AppearanceControlButton(IconUtil.of("Step24.png").imageSize(ICON_SIZE, ICON_SIZE).get());
-        playAll.setToolTipText("Run all (batch)");
+        playAll.setToolTipText("Run all");
         playAll.setMinimumSize(BUTTON_DIMENSION);
         playAll.setMaximumSize(BUTTON_DIMENSION);
         playAll.setPreferredSize(BUTTON_DIMENSION);
@@ -667,12 +628,12 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Performs runnable in the supporting worker thread.
-     * @param runnable runnable work
+     * Returns the worker for bulk or background work.
+     * @return worker
      */
-    public void scheduleWork(final Runnable runnable)
+    public Worker getWorker()
     {
-        this.worker.submit(runnable);
+        return this.worker;
     }
 
     /**
@@ -967,9 +928,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public void invalidateAndRepaint()
     {
-        if (this.loading)
+        if (this.worker.modalBulk)
         {
-            return; // the data structure is being built on another thread; finishBulk() invalidates once it is complete
+            return; // the data structure is being built on another thread; finishModalBulk() invalidates once it is complete
         }
         if (!SwingUtilities.isEventDispatchThread())
         {
@@ -991,9 +952,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public void setStatusLabel(final String label)
     {
-        if (this.loading)
+        if (this.worker.modalBulk)
         {
-            return; // the data structure is being built on another thread; finishBulk() sets the final status afterwards
+            return; // the data structure is being built on another thread; finishModalBulk() sets the final status afterwards
         }
         this.statusLabel.setText(label);
     }
@@ -1146,7 +1107,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     public void setUnsavedChanges(final boolean unsavedChanges)
     {
-        if (this.ignoreChanges.ignoreChanges())
+        if (this.worker.modalBulk)
         {
             return;
         }
@@ -1312,8 +1273,8 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.attributesTable.getSelectionModel().clearSelection();
 
         // tree table
-        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this.ignoreChanges, this.evalWrapper,
-                this.searchToggle::isSelected, this.search::getText, () -> (String) this.searchColumn.getSelectedItem());
+        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this.evalWrapper, this.searchToggle::isSelected,
+                this.search::getText, () -> (String) this.searchColumn.getSelectedItem(), this.worker);
         this.treeTable = new AppearanceControlTreeTable(treeModel);
         treeModel.setTreeTable(this.treeTable);
         this.treeTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -1384,7 +1345,6 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.rightSplitPane.setDividerLocation(dividerLocation);
 
         final XsdTreeNodeRoot root = treeModel.getDataRoot();
-        root.setBulkRunner((work) -> runModalBulk(treeModel, work));
         if (this.changesListener != null)
         {
             this.changesListener.destroy();
@@ -1408,11 +1368,11 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             }
             try
             {
-                // Run on the worker, which also runs file loading, so that autosave never reads the data structure while
-                // it is being built on that thread.
-                this.worker.submit(() ->
+                // Run on the worker, which also runs file loading, so that autosave never reads the data structure while it is
+                // being built on that thread.
+                this.worker.scheduleWork(() ->
                 {
-                    if (request != this.autosaveRequest.get() || this.loading)
+                    if (request != this.autosaveRequest.get() || this.worker.modalBulk)
                     {
                         return; // superseded, or the data structure is being built on another thread
                     }
@@ -2078,24 +2038,24 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Whether to ignore changes during loading.
-     * @return whether to ignore changes during loading
+     * Whether to ignore changes during bulk work.
+     * @return whether to ignore changes during bulk work
      */
     public boolean ignoreChanges()
     {
-        return this.ignoreChanges.ignoreChanges();
+        return this.worker.bulkWork();
     }
 
     /**
-     * Returns whether a file is currently being loaded on a background thread. While loading, the data structure is being built
-     * and may only be accessed by the loading thread. Code that is notified of node changes from that thread, or that is
-     * invoked on the EDT meanwhile, should not read or write nodes or Swing components, and can rely on {@code finishBulk} to
-     * bring the editor up to date.
-     * @return whether a file is currently being loaded on a background thread
+     * Returns whether modal bulk work is currently being done on a background thread. If so, the data structure is being built
+     * and may only be accessed by the bulk thread. Code that is notified of node changes from that thread, or that is invoked
+     * on the EDT meanwhile, should not read or write nodes or Swing components, and can rely on {@link Worker#finishModalBulk}
+     * to bring the editor up to date.
+     * @return whether modal bulk work is currently being done on a background thread
      */
-    public boolean isLoading()
+    public boolean isModalBulk()
     {
-        return this.loading;
+        return this.worker.modalBulk;
     }
 
     /**
@@ -2162,7 +2122,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         // Phase 1, on the EDT: prepare an empty tree and the editor state for a bulk load.
         this.undo.setIgnoreChanges(true);
         this.evalWrapper.setIgnoreEval(true);
-        this.ignoreChanges.startBatch();
+        this.worker.startBulk();
         final XsdTreeTableModel model;
         try
         {
@@ -2175,7 +2135,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         catch (IOException | RuntimeException exception)
         {
             exception.printStackTrace();
-            this.ignoreChanges.endBatch();
+            this.worker.endBulk();
             this.evalWrapper.setIgnoreEval(false);
             this.undo.setIgnoreChanges(false);
             EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
@@ -2183,12 +2143,13 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
 
         // Phase 2, behind a modal dialog: build the data structure. The root runs this on a background thread, see
-        // runModalBulk().
+        // runModalBulk(work).
         final XsdTreeNodeRoot root = model.getDataRoot();
         boolean loaded = false;
         try
         {
-            root.runBulk(() -> root.loadXmlNodes(document.getFirstChild()));
+            // modal bulk within a regular bulk to support phases 1 and 2 on and off EDT
+            this.worker.runModalBulk(() -> root.loadXmlNodes(document.getFirstChild()));
             loaded = true;
         }
         catch (RuntimeException exception)
@@ -2199,7 +2160,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         {
             // Stop ignoring changes before the evaluator notifies its listeners, so that keyref validation (and coupling) is
             // no longer suppressed when references re-resolve as a result of that notification.
-            this.ignoreChanges.endBatch();
+            this.worker.endBulk();
             this.evalWrapper.setIgnoreEval(false);
         }
 
@@ -2217,115 +2178,6 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         // knowing/changing the directory may change validation status through imports
         EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
         return true;
-    }
-
-    /**
-     * Runs bulk work that modifies the data structure, such as loading a file or an include file, on a background thread behind
-     * a modal dialog. Must be called on the EDT. The tree model presents an empty tree and ignores events until the work is
-     * done, the editor callbacks that read nodes are skipped, work that listeners post to the EDT is held (see
-     * {@link EdtQueue}), and the visualization is frozen. The EDT only paints the dialog, and what it runs meanwhile does not
-     * reach the data structure. This is installed on the root as its {@code BulkRunner}.
-     * @param model tree table model of the tree that is modified
-     * @param work work to run on a background thread, must not touch Swing
-     */
-    private void runModalBulk(final XsdTreeTableModel model, final Runnable work)
-    {
-        // expanded nodes, as the tree view forgets about them while it is empty
-        List<TreePath> expanded = new ArrayList<>();
-        Object dataRoot = model.getRoot();
-        if (dataRoot != null)
-        {
-            Enumeration<TreePath> paths = this.treeTable.getTree().getExpandedDescendants(new TreePath(dataRoot));
-            while (paths != null && paths.hasMoreElements())
-            {
-                expanded.add(paths.nextElement());
-            }
-        }
-        // Work that listeners post to the EDT while nodes are created (see EdtQueue) is held until the work is complete.
-        EdtQueue.hold();
-        // The visualization is built from the nodes as they are created, and must not be painted meanwhile.
-        this.visualizationFreeze.freeze(this.visualizationPane);
-        model.beginLoading();
-        this.loading = true;
-        this.ignoreChanges.startBatch();
-        boolean completed = false;
-        try
-        {
-            this.dialogs.runModal(work, () -> finishBulk(model, expanded));
-            completed = true;
-        }
-        finally
-        {
-            try
-            {
-                finishBulk(model, expanded); // no-op if runModal already did so
-            }
-            finally
-            {
-                // Held work runs after the current EDT task, i.e. on a finished tree, or is dropped if the work failed.
-                EdtQueue.release(completed);
-            }
-        }
-    }
-
-    /**
-     * Hands the data structure back to the EDT after {@link #runModalBulk}, once the background thread is done. Calling this
-     * when there is no bulk work in progress does nothing.
-     * @param model tree table model that was put in loading state
-     * @param expanded paths that were expanded before the work, to be expanded again
-     */
-    private void finishBulk(final XsdTreeTableModel model, final List<TreePath> expanded)
-    {
-        if (!this.loading)
-        {
-            return;
-        }
-        this.loading = false;
-        try
-        {
-            try
-            {
-                this.ignoreChanges.endBatch(); // if it ends all batches, invalidates and repaints, reading the data structure
-            }
-            finally
-            {
-                // Queued before the model queues restoring its selection, so that runs on an expanded tree.
-                EdtQueue.invokeLater(() -> restoreExpansion(expanded));
-                model.endLoading();
-            }
-        }
-        finally
-        {
-            this.visualizationFreeze.unfreeze(this.visualizationLayer);
-        }
-    }
-
-    /**
-     * Expands the given paths, while suppressing updates to persisted expansion-state flags. Paths of nodes that are no longer
-     * in the tree are ignored.
-     * @param paths paths to expand
-     */
-    private void restoreExpansion(final List<TreePath> paths)
-    {
-        boolean topLevel = !this.suppressExpansionStateUpdates;
-        if (topLevel)
-        {
-            this.suppressExpansionStateUpdates = true;
-        }
-        try
-        {
-            for (TreePath path : paths)
-            {
-                this.treeTable.getTree().expandPath(path);
-            }
-        }
-        finally
-        {
-            if (topLevel)
-            {
-                this.suppressExpansionStateUpdates = false;
-            }
-        }
     }
 
     /**
@@ -2412,7 +2264,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      */
     private void resetAfterFailedLoad()
     {
-        this.ignoreChanges.startBatch();
+        this.worker.startBulk();
         try
         {
             initializeTree();
@@ -2423,7 +2275,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
         finally
         {
-            this.ignoreChanges.endBatch();
+            this.worker.endBulk();
         }
         this.undo.clear();
         setUnsavedChanges(false);
@@ -2741,6 +2593,188 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             changeFont((Component) this.treeTable.getTree().getCellRenderer(), appearance.getFont());
             changeFontSize((Component) this.treeTable.getTree().getCellRenderer());
         }
+    }
+
+    /**
+     * Worker for bulk work, either in background (modal) or not.
+     */
+    public class Worker
+    {
+        /** Worker for off-EDT calculation work. */
+        private final ExecutorService worker = Executors.newSingleThreadExecutor();
+
+        /** Thread that is currently running bulk work for a {@code ModalBulkRunner}, {@code null} if none. */
+        private volatile Thread modalBulkThread;
+
+        /**
+         * Number of bulks works in progress. Bulk works nest, e.g. an include file that is loaded within the loading of a file,
+         * and are started and ended on different threads while loading, hence atomic.
+         */
+        private final AtomicInteger bulkWorks = new AtomicInteger();
+
+        /**
+         * Whether modal bulk work is being done on a background thread behind a modal dialog. While set, the EDT may not read
+         * the data structure, so callbacks that would do so are skipped; {@link #finishModalBulk} reconciles everything once
+         * the bulk work is complete.
+         */
+        private volatile boolean modalBulk = false;
+
+        /**
+         * Performs runnable in the supporting worker thread. This worker is not allowed to change the data structure or touch
+         * Swing outside of it being scheduled on the EDT via {@link EdtQueue#invokeLater}. This may be useful for computations
+         * that update a UI element but may take some time. The result can then be set on the UI element in a runnable passed to
+         * {@link EdtQueue#invokeLater}.
+         * @param runnable runnable work
+         */
+        public void scheduleWork(final Runnable runnable)
+        {
+            this.worker.submit(runnable);
+        }
+
+        /**
+         * Returns whether changes can currently be ignored.
+         * @return whether changes can currently be ignored
+         */
+        public boolean bulkWork()
+        {
+            return this.bulkWorks.get() > 0;
+        }
+
+        /**
+         * Runs bulk work that modifies the data structure, such as loading a file or an include file, on a background thread
+         * behind a modal dialog. Must be called on the EDT. This is the single coordinator of modal bulk work: it holds EDT
+         * work while the data structure is being built (see {@link EdtQueue}), freezes the visualization, puts the tree model
+         * in modal bulk state, runs the work behind a modal dialog (see {@link Dialogs}), and hands the data structure back
+         * afterwards. The tree model presents an empty tree and ignores events until the work is done, the editor callbacks
+         * that read nodes are skipped, work that listeners post to the EDT is held (see {@link EdtQueue}), and the
+         * visualization is frozen. The EDT only paints the dialog, and what it runs meanwhile does not reach the data
+         * structure.
+         * @param work work to run on a background thread, must not touch Swing
+         */
+        public void runModalBulk(final Runnable work)
+        {
+            boolean isModalBulkThread = this.modalBulkThread == Thread.currentThread();
+            if (this.modalBulk && isModalBulkThread && !SwingUtilities.isEventDispatchThread())
+            {
+                // Nested work on background thread; perform it on invoking background thread.
+                runBulk(work);
+                return;
+            }
+            boolean otherModalBulkThread = this.modalBulkThread != null && !isModalBulkThread;
+            if (otherModalBulkThread || (this.modalBulk && !SwingUtilities.isEventDispatchThread()))
+            {
+                // Another thread is already doing modal bulk work (or it is starting). Wait until that is done.
+                EdtQueue.invokeLater(() -> runModalBulk(work));
+                return;
+            }
+            // EDT while modal bulk is active: not handled as modal work blocks Swing actions.
+
+            this.modalBulk = true;
+            final XsdTreeTableModel model = (XsdTreeTableModel) OtsEditor.this.treeTable.getTree().getModel();
+            // Work that listeners post to the EDT while nodes are created (see EdtQueue) is held until the work is complete
+            EdtQueue.hold();
+            // The visualization is built from the nodes as they are created, and must not be painted meanwhile.
+            OtsEditor.this.visualizationFreeze.freeze(OtsEditor.this.visualizationPane);
+            model.startModalBulk();
+            startBulk();
+            boolean completed = false;
+            try
+            {
+                OtsEditor.this.dialogs.runModal(() ->
+                {
+                    this.modalBulkThread = Thread.currentThread();
+                    try
+                    {
+                        work.run();
+                    }
+                    finally
+                    {
+                        this.modalBulkThread = null;
+                    }
+                }, () -> finishModalBulk(model));
+                completed = true;
+            }
+            finally
+            {
+                try
+                {
+                    finishModalBulk(model); // no-op if runModal already did so
+                }
+                finally
+                {
+                    // Held work runs after the current EDT task, i.e. on a finished tree, or is dropped if the work failed.
+                    EdtQueue.release(completed);
+                }
+            }
+        }
+
+        /**
+         * Hands the data structure back to the EDT after {@link #runModalBulk}, once the background thread is done. Calling
+         * this when there is no bulk work in progress does nothing.
+         * @param model tree table model that was put in modal bulk state
+         */
+        private void finishModalBulk(final XsdTreeTableModel model)
+        {
+            if (!this.modalBulk)
+            {
+                return;
+            }
+            try
+            {
+                // Queued before the model queues restoreSelection(), so that runs on an expanded tree.
+                EdtQueue.invokeLater(() ->
+                {
+                    XsdTreeNode root = (XsdTreeNode) model.getRoot();
+                    if (root != null)
+                    {
+                        restoreExpansion(root, new TreePath(root));
+                    }
+                });
+                model.endModalBulk(); // queues restoreSelection()
+                this.modalBulk = false; // unblock invalidateAndRepaint() before endBulk() triggers it
+                endBulk(); // triggers invalidateAndRepaint()
+            }
+            finally
+            {
+                OtsEditor.this.visualizationFreeze.unfreeze(OtsEditor.this.visualizationLayer);
+            }
+        }
+
+        /**
+         * Runs work with changes and validation ignored, on the invoking thread. Use this for work that suppresses listening
+         * but is not expected to take long enough to justify a modal dialog.
+         * @param work work to run
+         */
+        public void runBulk(final Runnable work)
+        {
+            startBulk();
+            try
+            {
+                work.run();
+            }
+            finally
+            {
+                endBulk();
+            }
+        }
+
+        /**
+         * Start a bulk during which changes may be ignored.
+         */
+        private void startBulk()
+        {
+            this.bulkWorks.incrementAndGet();
+        }
+
+        /**
+         * End a bulk during which changes may be ignored.
+         */
+        private void endBulk()
+        {
+            this.bulkWorks.updateAndGet((n) -> Math.max(0, n - 1));
+            invalidateAndRepaint();
+        }
+
     }
 
 }

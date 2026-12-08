@@ -8,12 +8,13 @@ import javax.swing.SwingUtilities;
 import org.djutils.logger.CategoryLogger;
 
 /**
- * Replacement for {@link SwingUtilities#invokeLater(Runnable)} for code that may be triggered by node events while a file is
- * being loaded on a background thread. While the editor is loading, the data structure is only consistent for the loading
- * thread, so work that was posted to the EDT by listeners (e.g. validators that coalesce updates) must not run yet. This class
- * holds such work, and either posts it to the EDT in order once the load is complete, or discards it if the load failed.
+ * Replacement for {@link SwingUtilities#invokeLater(Runnable)} for code that may be triggered by node events while modal bulk
+ * work is done on a background thread, such as loading a file. While the editor is performing modal bulk work, the data
+ * structure is only consistent for the bulk thread, so work that was posted to the EDT by listeners (e.g. validators that
+ * coalesce updates) must not run yet. This class holds such work, and either posts it to the EDT in order once the bulk work is
+ * complete, or discards it if the bulk work failed.
  * <p>
- * Outside of loading, this is equivalent to {@code SwingUtilities.invokeLater}.
+ * Outside of bulk work, this is equivalent to {@code SwingUtilities.invokeLater}.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -33,7 +34,7 @@ public final class EdtQueue
     private static List<Runnable> held = new ArrayList<>();
 
     /**
-     * Generation of the hold state. Incremented when held work is discarded after a failed load, so that tasks that were
+     * Generation of the hold state. Incremented when held work is discarded after failed bulk work, so that tasks that were
      * already posted to the EDT before the discard, but have not run yet, are discarded as well instead of running on the
      * abandoned data structure.
      */
@@ -63,13 +64,13 @@ public final class EdtQueue
     }
 
     /**
-     * Runs the runnable on the EDT, or holds it until {@link #release(boolean)} while loading. May be called from any thread.
-     * Infrastructure that is needed to finish a load, such as disposing the loading dialog, must not use this method, but
-     * {@link SwingUtilities#invokeLater(Runnable)}.
+     * Runs the runnable on the EDT, or holds it until {@link #release(boolean)} while performing modal bulk work. May be called
+     * from any thread. Infrastructure that is needed to finish modal bulk work, such as disposing the loading dialog, must not
+     * use this method, but {@link SwingUtilities#invokeLater(Runnable)}.
      * <p>
      * Whether work is held is determined both when it is submitted and when it is actually executed. The latter is essential
-     * because work may have been submitted before a load started, while the load waits for the EDT to process it. Such work
-     * must not run while the data structure is being built on the loading thread either.
+     * because work may have been submitted before bulk work started, while the bulk work waits for the EDT to process it. Such
+     * work must not run while the data structure is being built on the bulk work thread either.
      * @param runnable runnable
      */
     public static void invokeLater(final Runnable runnable)
@@ -88,9 +89,9 @@ public final class EdtQueue
     }
 
     /**
-     * Runs the runnable if no work is being held, or holds it otherwise. This is called when the EDT actually processes a
-     * task, which may be after a load has started. Discards the task if it was posted before a failed load discarded held
-     * work.
+     * Runs the runnable if no work is being held, or holds it otherwise. This is called when the EDT actually processes a task,
+     * which may be after modal bulk work has started. Discards the task if it was posted before failed modal bulk work
+     * discarded held work.
      * @param runnable runnable
      * @param submitted generation at submission
      */
@@ -118,7 +119,7 @@ public final class EdtQueue
     }
 
     /**
-     * Starts holding work. Call on the EDT before the loading thread starts.
+     * Starts holding work. Call on the EDT before the modal bulk work thread starts.
      */
     static void hold()
     {
@@ -129,11 +130,11 @@ public final class EdtQueue
     }
 
     /**
-     * Stops holding work. Call on the EDT after the loading thread is done. Held work is posted to the EDT in its original
-     * order, so it runs after whatever the EDT is currently executing, or it is discarded. Calling this when not holding does
-     * nothing.
-     * @param run whether to run the held work, {@code false} to discard it, e.g. if the load failed and the nodes it concerns
-     *            were thrown away
+     * Stops holding modal bulk work. Call on the EDT after the bulk work thread is done. Held work is posted to the EDT in its
+     * original order, so it runs after whatever the EDT is currently executing, or it is discarded. Calling this when not
+     * holding does nothing.
+     * @param run whether to run the held work, {@code false} to discard it, e.g. if the modal bulk work failed and the nodes it
+     *            concerns were thrown away
      */
     static void release(final boolean run)
     {

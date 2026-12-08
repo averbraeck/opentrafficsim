@@ -173,9 +173,9 @@ public class ChangesListener implements EventListener
     }
 
     /**
-     * Runs work that touches the drop down list on the EDT. While a file is loading on a background thread, the work is held
-     * until the load is complete (see {@link EdtQueue}), as it reads the data structure. Work is ignored if this listener was
-     * destroyed meanwhile, e.g. because a new file was initialized.
+     * Runs work that touches the drop down list on the EDT. While modal bulk work is performed on a background thread, the work
+     * is held until that work is complete (see {@link EdtQueue}), as it reads the data structure. Work is ignored if this
+     * listener was destroyed meanwhile, e.g. because a new file was initialized.
      * @param runnable work to run on the EDT.
      */
     private void runOnEdt(final Runnable runnable)
@@ -187,7 +187,7 @@ public class ChangesListener implements EventListener
                 runnable.run();
             }
         };
-        if (this.editor.isLoading() || !SwingUtilities.isEventDispatchThread())
+        if (this.editor.isModalBulk() || !SwingUtilities.isEventDispatchThread())
         {
             EdtQueue.invokeLater(guarded);
         }
@@ -221,9 +221,8 @@ public class ChangesListener implements EventListener
         if (itemOfNode == null || !itemOfNode.scenarioNode().equals(node))
         {
             this.scenario.insertItemAt(new ScenarioWrapper(node), index);
-            AutoCloseable previous =
-                    this.scenarioNameSubscriptions.put(node,
-                            Subscriptions.on(node, XsdTreeNode.ATTRIBUTE_CHANGED, this.scenarioNameListener));
+            AutoCloseable previous = this.scenarioNameSubscriptions.put(node,
+                    Subscriptions.on(node, XsdTreeNode.ATTRIBUTE_CHANGED, this.scenarioNameListener));
             if (previous != null)
             {
                 close(previous);

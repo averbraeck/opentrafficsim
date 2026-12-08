@@ -792,8 +792,8 @@ public class XsdTreeNode extends LocalEventProducer
 
     /**
      * Assures children are present. If a child has minOccurs &gt; 1, additional child nodes are added. Result is cached.
-     * @param allowModal whether an include file may be loaded behind a modal dialog (see {@link XsdTreeNodeRoot#runBulk}); only
-     *            allow this from user actions, never from getters
+     * @param allowModal whether an include file may be loaded behind a modal dialog; only allow this from user actions, never
+     *            from getters
      */
     private void assureChildren(final boolean allowModal)
     {
@@ -826,11 +826,11 @@ public class XsdTreeNode extends LocalEventProducer
                 Runnable load = () -> handled[0] = loadInclude(resource);
                 if (allowModal)
                 {
-                    root.runBulk(load);
+                    root.getWorker().runModalBulk(load);
                 }
                 else
                 {
-                    root.runBatch(load);
+                    root.getWorker().runBulk(load);
                 }
                 if (handled[0])
                 {

@@ -12,8 +12,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import javax.swing.SwingUtilities;
-
 import org.djutils.eval.Eval;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
@@ -24,6 +22,7 @@ import org.djutils.event.reference.ReferenceType;
 import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
 import org.opentrafficsim.base.OtsRuntimeException;
+import org.opentrafficsim.editor.OtsEditor.Worker;
 import org.opentrafficsim.editor.decoration.validation.KeyValidator;
 import org.opentrafficsim.editor.decoration.validation.KeyrefValidator;
 import org.opentrafficsim.editor.decoration.validation.XPathValidator;
@@ -82,29 +81,23 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     /** Base URI used to resolve relative paths in include nodes. */
     private URI baseUri;
 
-    /** Whether validation should be ignored for the entire tree. */
-    private final IgnoreChanges ignoreChanges;
-
     /** Eval supplier. */
     private final Supplier<Eval> evalSupplier;
 
-    /** Runs bulk work behind a modal dialog, may be {@code null}. */
-    private volatile BulkRunner bulkRunner;
-
-    /** Thread that is currently running bulk work for a {@code BulkRunner}, {@code null} if none. */
-    private volatile Thread bulkThread;
+    /** Worker. */
+    private final Worker worker;
 
     /**
      * Constructor for root node, based on a schema.
      * @param schema XSD Schema.
-     * @param ignoreChanges whether to ignore changes
      * @param evalSupplier eval supplier
+     * @param worker worker
      */
-    public XsdTreeNodeRoot(final Schema schema, final IgnoreChanges ignoreChanges, final Supplier<Eval> evalSupplier)
+    public XsdTreeNodeRoot(final Schema schema, final Supplier<Eval> evalSupplier, final Worker worker)
     {
         super(schema);
-        this.ignoreChanges = ignoreChanges;
         this.evalSupplier = evalSupplier;
+        this.worker = worker;
         // pointless to fire NODE_CREATED event, no one can be listening yet
         setupXPathListener(schema);
     }
@@ -168,97 +161,12 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     }
 
     /**
-     * Runs bulk work for this tree on a background thread, behind a modal dialog, such as the loading of an include file.
+     * Returns the worker for bulk work.
+     * @return worker for bulk work
      */
-    @FunctionalInterface
-    public interface BulkRunner
+    protected Worker getWorker()
     {
-        /**
-         * Runs the work on a background thread while a modal dialog blocks the user interface, and returns when the work is
-         * done. This method is invoked on the EDT. Failures in the work are to be rethrown.
-         * @param work work to run
-         */
-        void run(Runnable work);
-    }
-
-    /**
-     * Sets the runner that {@link #runBulk(Runnable)} uses to show a modal dialog during bulk work.
-     * @param bulkRunner runner, may be {@code null} to run bulk work on the invoking thread without a dialog
-     */
-    public void setBulkRunner(final BulkRunner bulkRunner)
-    {
-        this.bulkRunner = bulkRunner;
-    }
-
-    /**
-     * Runs work that may take long, such as loading a file, with changes and validation ignored (see {@link #runBatch}). If
-     * invoked on the EDT and a {@link BulkRunner} is set, the work is run by that runner on a background thread behind a modal
-     * dialog. The work should then not touch Swing. Work that is nested within bulk work that is already running on the
-     * background thread is run directly on that thread. If another thread is already running bulk work for this tree, the work
-     * is deferred until that is done. Only call this from user actions and similar, never from methods that may be invoked
-     * while painting, as the modal dialog runs a nested event loop.
-     * @param work work to run
-     */
-    public void runBulk(final Runnable work)
-    {
-        BulkRunner runner = this.bulkRunner;
-        if (this.bulkThread != null && this.bulkThread != Thread.currentThread())
-        {
-            // Another thread is already changing this tree. Wait until that is done, rather than run concurrently with it.
-            EdtQueue.invokeLater(() -> runBulk(work));
-            return;
-        }
-        if (runner != null && this.bulkThread == null && SwingUtilities.isEventDispatchThread())
-        {
-            runner.run(() ->
-            {
-                this.bulkThread = Thread.currentThread();
-                try
-                {
-                    work.run();
-                }
-                finally
-                {
-                    this.bulkThread = null;
-                }
-            });
-            return;
-        }
-        runBatch(work);
-    }
-
-    /**
-     * Runs work with changes and validation ignored, on the invoking thread. Use this for work that suppresses listening but is
-     * not expected to take long enough to justify a modal dialog.
-     * @param work work to run
-     */
-    public void runBatch(final Runnable work)
-    {
-        startBatch();
-        try
-        {
-            work.run();
-        }
-        finally
-        {
-            endBatch();
-        }
-    }
-
-    /**
-     * Start batch work during which changes and validation are ignored.
-     */
-    public void startBatch()
-    {
-        this.ignoreChanges.startBatch();
-    }
-
-    /**
-     * End batch work during which changes and validation are ignored.
-     */
-    protected void endBatch()
-    {
-        this.ignoreChanges.endBatch();
+        return this.worker;
     }
 
     /**
@@ -293,13 +201,13 @@ public class XsdTreeNodeRoot extends XsdTreeNode
         for (Entry<String, Node> entry : schema.keys().entrySet())
         {
             String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-            keys.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges::ignoreChanges));
+            keys.add(new KeyValidator(entry.getValue(), path, this.worker::bulkWork));
         }
         Set<KeyValidator> uniques = new LinkedHashSet<>();
         for (Entry<String, Node> entry : schema.uniques().entrySet())
         {
             String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-            uniques.add(new KeyValidator(entry.getValue(), path, this.ignoreChanges::ignoreChanges));
+            uniques.add(new KeyValidator(entry.getValue(), path, this.worker::bulkWork));
         }
         Set<KeyrefValidator> keyrefs = new LinkedHashSet<>();
         for (Entry<String, Node> entry : schema.keyrefs().entrySet())
@@ -310,7 +218,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
                 if (key.getKeyName().equals(keyName))
                 {
                     String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, key, this, this.ignoreChanges::ignoreChanges));
+                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, key, this, this.worker::bulkWork));
                     break;
                 }
             }
@@ -319,7 +227,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
                 if (unique.getKeyName().equals(keyName))
                 {
                     String path = entry.getKey().substring(0, entry.getKey().lastIndexOf("."));
-                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, unique, this, this.ignoreChanges::ignoreChanges));
+                    keyrefs.add(new KeyrefValidator(entry.getValue(), path, unique, this, this.worker::bulkWork));
                     break;
                 }
             }
