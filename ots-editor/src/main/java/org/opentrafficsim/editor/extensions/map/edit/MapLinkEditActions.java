@@ -94,14 +94,14 @@ final class MapLinkEditActions
             return null;
         }
 
-        String pointValue = Adapters.toValue(Point2d.class, new Point2dType(split), Adapters.PRECISION_COORDINATE);
+        String pointValue = Adapters.toValue(Point2d.class, new Point2dType(split));
         XsdTreeNode addedNode = MapAdder.addPoint(linkData.getEditor(), editorMap, pointValue, false, linkData.getNode());
         if (addedNode == null || addedNode.getId() == null)
         {
             return null;
         }
         String directionValue =
-                Adapters.toValue(Direction.class, new DirectionType(Direction.ofSI(split.dirZ)), Adapters.PRECISION_DIRECTION);
+                Adapters.toValue(Direction.class, new DirectionType(Direction.ofSI(split.dirZ)));
         addedNode.setAttributeValue("Direction", directionValue);
 
         List<XsdTreeNode> latterCoordinateNodes = new ArrayList<>();
@@ -600,7 +600,7 @@ final class MapLinkEditActions
      */
     private static String marshalPosition(final LengthBeginEnd position)
     {
-        return Adapters.toValue(LengthBeginEnd.class, new LengthBeginEndType(position), Adapters.PRECISION_LENGTH);
+        return Adapters.toValue(LengthBeginEnd.class, new LengthBeginEndType(position));
     }
 
 }

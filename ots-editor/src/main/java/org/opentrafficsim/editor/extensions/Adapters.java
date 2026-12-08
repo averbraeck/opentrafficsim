@@ -57,16 +57,16 @@ public final class Adapters
     /** Adapter for positive doubles, including 0.0. */
     public static final DoublePositiveInclusiveAdapter DOUBLE_POSITIVE_INCLUSIVE_ADAPTER = new DoublePositiveInclusiveAdapter();
 
-    /** Maximum number of decimals for coordinates written to the editor. */
+    /** Maximum number of decimals for coordinates written in the editor. */
     public static final int PRECISION_COORDINATE = 3;
 
-    /** Maximum number of decimals for directions written to the editor. */
+    /** Maximum number of decimals for directions written in the editor. */
     public static final int PRECISION_DIRECTION = 3;
 
-    /** Maximum number of decimals for lengths and positions written to the editor. */
+    /** Maximum number of decimals for lengths and positions written in the editor. */
     public static final int PRECISION_LENGTH = 3;
 
-    /** Maximum number of decimals for other double values written to the editor. */
+    /** Maximum number of decimals for other double values written in the editor. */
     public static final int PRECISION_DOUBLE = 3;
 
     static

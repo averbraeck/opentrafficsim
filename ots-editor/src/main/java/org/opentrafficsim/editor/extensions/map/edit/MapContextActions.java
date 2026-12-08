@@ -440,7 +440,7 @@ final class MapContextActions
             data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), null);
         }
         data.getShapeNode().setAttributeValue("Radius",
-                Adapters.toValue(Length.class, new LengthType(Length.ofSI(Math.abs(signedRadius))), Adapters.PRECISION_LENGTH));
+                Adapters.toValue(Length.class, new LengthType(Length.ofSI(Math.abs(signedRadius)))));
         data.getShapeNode().setAttributeValue("Direction", Adapters.toValue(ArcDirection.class,
                 new ArcDirectionType(signedRadius > 0.0 ? ArcDirection.LEFT : ArcDirection.RIGHT)));
         if (alignedDirection != null)
@@ -472,8 +472,7 @@ final class MapContextActions
     {
         if (node != null && visited.add(node) && visited.size() < 1000)
         {
-            node.setAttributeValue("Direction",
-                    Adapters.toValue(Direction.class, new DirectionType(direction), Adapters.PRECISION_DIRECTION));
+            node.setAttributeValue("Direction", Adapters.toValue(Direction.class, new DirectionType(direction)));
             // this is where auto-fix can cascade through the network, only adjusting node directions and never positions
             autoFixNodeDirectionChanged(map, node, visited);
         }
@@ -535,7 +534,7 @@ final class MapContextActions
             return;
         }
         // no undo, this is always part of another change
-        coordNode.setValue(Adapters.toValue(Point2d.class, new Point2dType(projected), Adapters.PRECISION_COORDINATE));
+        coordNode.setValue(Adapters.toValue(Point2d.class, new Point2dType(projected)));
     }
 
     /**
@@ -724,8 +723,7 @@ final class MapContextActions
         }
         double s = optimalBezierShape(fromPoint, toPoint, weighted);
         data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), "Shape");
-        data.getShapeNode().setAttributeValue("Shape",
-                Adapters.toValue(Double.class, new DoubleType(s), Adapters.PRECISION_DOUBLE));
+        data.getShapeNode().setAttributeValue("Shape", Adapters.toValue(Double.class, new DoubleType(s)));
     }
 
     /**
