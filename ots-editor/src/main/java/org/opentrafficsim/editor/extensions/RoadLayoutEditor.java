@@ -68,7 +68,7 @@ public class RoadLayoutEditor implements EventListener, Consumer<XsdTreeNode>
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
             if (node.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT) || node.getPathString().equals(XsdPaths.ROADLAYOUT))
             {
-                node.addConsumer("Edit...", this);
+                node.addConsumer(node.isIncluded() ? "View..." : "Edit...", this);
             }
         }
     }
