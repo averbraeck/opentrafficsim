@@ -826,7 +826,7 @@ public class XsdTreeNode extends LocalEventProducer
                 Runnable load = () -> handled[0] = loadInclude(resource);
                 if (allowModal)
                 {
-                    root.getWorker().runModalBulk(load);
+                    root.getWorker().runModalBulk(load, true);
                 }
                 else
                 {
@@ -888,6 +888,7 @@ public class XsdTreeNode extends LocalEventProducer
                     this.children.add(child);
                     getRoot().fireEvent(XsdTreeNodeRoot.NODE_CREATED,
                             new Object[] {child, child.parent, child.parent.children.indexOf(child)});
+                    getRoot().getWorker().addProgressTotal(document.getElementsByTagName("*").getLength());
                     child.loadXmlNodes(xsdIncludeNode);
                     return true;
                 }
@@ -2782,6 +2783,7 @@ public class XsdTreeNode extends LocalEventProducer
      */
     public void loadXmlNodes(final Node nodeXml)
     {
+        getRoot().getWorker().progress();
         setActive();
 
         if (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE))

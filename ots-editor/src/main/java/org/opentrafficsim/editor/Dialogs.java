@@ -2,8 +2,12 @@ package org.opentrafficsim.editor;
 
 import java.awt.BorderLayout;
 import java.awt.Dialog;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -15,8 +19,12 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
+import javax.swing.border.LineBorder;
+import javax.swing.plaf.basic.BasicProgressBarUI;
 
+import org.opentrafficsim.animation.Colors;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.swing.gui.OtsSimulationPanel;
 
@@ -234,8 +242,9 @@ public class Dialogs
      * the work is done and the dialog is disposed.
      * @param work work to do on a background thread; must not touch Swing or any state that the EDT reads meanwhile
      * @param onDone runs on the EDT after the dialog is disposed, also if the work failed; may be {@code null}
+     * @param progressBar whether to show progress bar
      */
-    void runModal(final Runnable work, final Runnable onDone)
+    void runModal(final Runnable work, final Runnable onDone, final boolean progressBar)
     {
         if (!SwingUtilities.isEventDispatchThread())
         {
@@ -244,12 +253,49 @@ public class Dialogs
         JDialog dialog = new JDialog(this.editor, "Loading", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         dialog.setResizable(false);
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(15, 25, 15, 25));
-        panel.add(new JLabel("Loading, please wait..."), BorderLayout.NORTH);
-        panel.add(bar, BorderLayout.CENTER);
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        JLabel iconLabel = new JLabel();
+        List<Icon> icons = new ArrayList<>();
+        for (int i = 0; i < 6; i++)
+        {
+            icons.add(IconUtil.of(("Network24_" + i + ".png").replace("_5", "")).get()); // last one is not _5 but regular icon
+        }
+        panel.add(iconLabel, BorderLayout.WEST);
+        Timer iconTimer = animateLabel(iconLabel, icons, 400, 800);
+        panel.add(new JLabel("Loading, please wait..."), BorderLayout.CENTER);
+        Timer progressTimer = null;
+        if (progressBar)
+        {
+            JProgressBar bar = new JProgressBar(0, 100);
+            bar.setUI(new BasicProgressBarUI());
+            bar.setForeground(Colors.OTS_BLUE);
+            bar.setBorder(new LineBorder(Colors.OTS_BLUE));
+            panel.add(bar, BorderLayout.SOUTH);
+            progressTimer = new Timer(100, e ->
+            {
+                double progress = this.editor.getWorker().getProgress();
+                if (progress >= 0.0)
+                {
+                    // opening an include file adds to the total, so never show a decrease
+                    bar.setValue(Math.max(bar.getValue(), (int) Math.round(progress * 100.0)));
+                }
+            });
+            progressTimer.start();
+        }
+        Timer finalProgressTimer = progressTimer;
+        dialog.addWindowListener(new WindowAdapter()
+        {
+            @Override
+            public void windowClosed(final WindowEvent e)
+            {
+                iconTimer.stop();
+                if (finalProgressTimer != null)
+                {
+                    finalProgressTimer.stop();
+                }
+            }
+        });
         dialog.setContentPane(panel);
         dialog.pack();
         dialog.setLocationRelativeTo(this.editor);
@@ -308,10 +354,38 @@ public class Dialogs
     /**
      * Runs work on a background thread while a modal loading dialog blocks the editor.
      * @param work work to do on a background thread
+     * @param progressBar whether to show progress bar
      */
-    void runModal(final Runnable work)
+    void runModal(final Runnable work, final boolean progressBar)
     {
-        runModal(work, null);
+        runModal(work, null, progressBar);
+    }
+
+    /**
+     * Animates a {@link JLabel} with a sequence of icons.
+     * @param label label
+     * @param icons icons
+     * @param intervalMillis interval
+     * @param lastIconIntervalMillis interval of last icon
+     * @return timer of the update process, it will already be started
+     */
+    private static Timer animateLabel(final JLabel label, final List<? extends Icon> icons, final int intervalMillis,
+            final int lastIconIntervalMillis)
+    {
+        label.setIcon(icons.get(0));
+        final int[] index = {0};
+        Timer timer = new Timer(intervalMillis, null);
+        timer.setRepeats(false);
+        timer.addActionListener(e ->
+        {
+            index[0] = (index[0] + 1) % icons.size();
+            label.setIcon(icons.get(index[0]));
+            int delay = index[0] == icons.size() - 1 ? lastIconIntervalMillis : intervalMillis;
+            timer.setInitialDelay(delay);
+            timer.restart();
+        });
+        timer.start();
+        return timer;
     }
 
 }

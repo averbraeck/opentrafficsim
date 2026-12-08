@@ -2149,7 +2149,11 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         try
         {
             // modal bulk within a regular bulk to support phases 1 and 2 on and off EDT
-            this.worker.runModalBulk(() -> root.loadXmlNodes(document.getFirstChild()));
+            this.worker.runModalBulk(() ->
+            {
+                this.worker.addProgressTotal(document.getElementsByTagName("*").getLength());
+                root.loadXmlNodes(document.getFirstChild());
+            }, true);
             loaded = true;
         }
         catch (RuntimeException exception)
@@ -2619,6 +2623,15 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
          */
         private volatile boolean modalBulk = false;
 
+        /** Number of XML elements loaded in the current modal bulk operation. */
+        private final AtomicLong progressDone = new AtomicLong();
+
+        /** Number of XML elements to load in the current modal bulk operation. */
+        private final AtomicLong progressTotal = new AtomicLong();
+
+        /** Whether progress is being tracked for the current modal bulk operation. */
+        private volatile boolean progressActive = false;
+
         /**
          * Performs runnable in the supporting worker thread. This worker is not allowed to change the data structure or touch
          * Swing outside of it being scheduled on the EDT via {@link EdtQueue#invokeLater}. This may be useful for computations
@@ -2641,6 +2654,68 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
 
         /**
+         * Starts tracking progress for a modal bulk operation. This resets the progress to zero, after which work done is
+         * reported with {@link #addProgressTotal(long)} and {@link #progress()}.
+         */
+        private void startProgress()
+        {
+            this.progressDone.set(0);
+            this.progressTotal.set(0);
+            this.progressActive = true;
+        }
+
+        /**
+         * Stops tracking progress for a modal bulk operation.
+         */
+        private void stopProgress()
+        {
+            this.progressActive = false;
+        }
+
+        /**
+         * Adds to the total number of progress to reach. This should be called at the start of a modal bulk action with
+         * progress bar. It may also be called during the progress when additional work is encountered. The progress bar will
+         * never drop, and hence may stay at a particular value for some time.
+         * @param count number of XML elements to add
+         */
+        public void addProgressTotal(final long count)
+        {
+            if (this.progressActive)
+            {
+                this.progressTotal.addAndGet(count);
+            }
+        }
+
+        /**
+         * Adds a count of 1 to the progress.
+         */
+        void progress()
+        {
+            if (this.progressActive)
+            {
+                this.progressDone.incrementAndGet();
+            }
+        }
+
+        /**
+         * Returns the progress of the current modal bulk operation, as a fraction from 0 to 1.
+         * @return progress from 0 to 1, or -1 if no progress is being tracked
+         */
+        public double getProgress()
+        {
+            if (!this.progressActive)
+            {
+                return -1.0;
+            }
+            long total = this.progressTotal.get();
+            if (total == 0)
+            {
+                return 0.0;
+            }
+            return Math.min(1.0, this.progressDone.get() / (double) total);
+        }
+
+        /**
          * Runs bulk work that modifies the data structure, such as loading a file or an include file, on a background thread
          * behind a modal dialog. Must be called on the EDT. This is the single coordinator of modal bulk work: it holds EDT
          * work while the data structure is being built (see {@link EdtQueue}), freezes the visualization, puts the tree model
@@ -2650,8 +2725,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
          * visualization is frozen. The EDT only paints the dialog, and what it runs meanwhile does not reach the data
          * structure.
          * @param work work to run on a background thread, must not touch Swing
+         * @param progressBar whether to show progress bar
          */
-        public void runModalBulk(final Runnable work)
+        public void runModalBulk(final Runnable work, final boolean progressBar)
         {
             boolean isModalBulkThread = this.modalBulkThread == Thread.currentThread();
             if (this.modalBulk && isModalBulkThread && !SwingUtilities.isEventDispatchThread())
@@ -2664,7 +2740,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             if (otherModalBulkThread || (this.modalBulk && !SwingUtilities.isEventDispatchThread()))
             {
                 // Another thread is already doing modal bulk work (or it is starting). Wait until that is done.
-                EdtQueue.invokeLater(() -> runModalBulk(work));
+                EdtQueue.invokeLater(() -> runModalBulk(work, progressBar));
                 return;
             }
             // EDT while modal bulk is active: not handled as modal work blocks Swing actions.
@@ -2677,6 +2753,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             OtsEditor.this.visualizationFreeze.freeze(OtsEditor.this.visualizationPane);
             model.startModalBulk();
             startBulk();
+            startProgress();
             boolean completed = false;
             try
             {
@@ -2691,7 +2768,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
                     {
                         this.modalBulkThread = null;
                     }
-                }, () -> finishModalBulk(model));
+                }, () -> finishModalBulk(model), progressBar);
                 completed = true;
             }
             finally
@@ -2736,6 +2813,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             }
             finally
             {
+                stopProgress();
                 OtsEditor.this.visualizationFreeze.unfreeze(OtsEditor.this.visualizationLayer);
             }
         }
