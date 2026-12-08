@@ -345,6 +345,7 @@ public class Undo implements EventListener, EventProducer
             add(new SubAction(() ->
             {
                 parent.children.remove(node);
+                parent.children = parent.children.isEmpty() ? null : parent.children;
                 root.fireEvent(XsdTreeNodeRoot.NODE_REMOVED, new Object[] {node, parent, index});
                 node.parent = null;
             }, () ->

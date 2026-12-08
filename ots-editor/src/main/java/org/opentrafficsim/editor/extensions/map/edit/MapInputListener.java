@@ -114,6 +114,9 @@ public class MapInputListener extends InputListener implements EventListener
     /** Size of small node annotations. */
     private static final double ANNOTATION_PX = 3.5;
 
+    /** Maximum distance to either side of a link end at which the perpendicular offset line is drawn (m). */
+    private static final double OFFSET_LINE_MAX_M = 10.0;
+
     /** Circle annotation. */
     static final PolyLine2d CIRCLE = circle(ANNOTATION_PX, 32);
 
@@ -1445,11 +1448,35 @@ public class MapInputListener extends InputListener implements EventListener
                     : Adapters.toValue(Length.class, new LengthType(v), Adapters.PRECISION_LENGTH);
             this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, linkData.getNode(), attribute);
             linkData.getNode().setAttributeValue(attribute, value);
+            if (this.editorMap.isAutoFixMode())
+            {
+                if (linkData.isArc())
+                {
+                    MapContextActions.alignArc(this.editorMap, linkData, start, new LinkedHashSet<>());
+                }
+                else if (linkData.isStraight())
+                {
+                    MapContextActions.alignStraightNodeDirections(this.editorMap, linkData, new LinkedHashSet<>());
+                }
+            }
         };
         Draggable<Length> source = new Draggable<>(initialLocation, CIRCLE, snapper, valueFunction, valueWriter)
                 .setDefaultValue(null).setNodeAttribute(linkData.getNode(), attribute);
         DraggableAnnotation draggable = new DraggableAnnotation(source, this.editorMap);
         this.draggables.add(draggable);
+
+        // perpendicular line through the node point, indicating the lateral offset direction
+        Point2d otherEnd = start ? linkData.getEndPoint() : linkData.getStartPoint();
+        double halfLength = Math.min(OFFSET_LINE_MAX_M, origin.distance(otherEnd) / 2.0);
+        Point2d perpendicularStart = OtsGeometryUtil.offsetPoint(nodePoint, halfLength);
+        Point2d perpendicularEnd = OtsGeometryUtil.offsetPoint(nodePoint, -halfLength);
+        Function<Point2d, PolyLine2d> perpendicularFunction =
+                (p) -> OtsShape.transformLine(new PolyLine2d(perpendicularStart, perpendicularEnd), p);
+        HelperAnnotation perpendicularLine =
+                new HelperAnnotation(new Helper(initialLocation, perpendicularFunction), this.editorMap, Scaling.SCALE)
+                        .setPredicate(() -> this.dragging && draggable.equals(this.selectedDraggable));
+        draggable.addHelperAnnotation(perpendicularLine, UpdateMode.STATIC);
+
         return draggable;
     }
 

@@ -1072,7 +1072,6 @@ public class XsdTreeNode extends LocalEventProducer
             if (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE))
             {
                 removeChildren();
-                this.children = null;
                 assureChildren(true); // user changed the file; may load behind a modal dialog
             }
             invalidate();
@@ -1746,6 +1745,7 @@ public class XsdTreeNode extends LocalEventProducer
             {
                 child.remove();
             }
+            this.children = null;
         }
     }
 

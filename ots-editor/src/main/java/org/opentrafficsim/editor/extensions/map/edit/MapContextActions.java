@@ -21,6 +21,7 @@ import javax.swing.JSeparator;
 
 import org.djunits.value.vdouble.scalar.Direction;
 import org.djunits.value.vdouble.scalar.Length;
+import org.djutils.draw.line.PolyLine2d;
 import org.djutils.draw.line.Ray2d;
 import org.djutils.draw.point.Point2d;
 import org.opentrafficsim.animation.data.util.IconUtil;
@@ -219,7 +220,7 @@ final class MapContextActions
                 }
             }, data.getEditor());
 
-            addLinkShapeContextMenu(menu, data);
+            addLinkShapeContextMenu(menu, data, editorMap, clickPoint);
             String current = data.getNode().getAttributeValueOrDefault("Priority");
             Set<Priority> currentPriority = current == null ? Set.of(Priority.NONE)
                     : Arrays.stream(Priority.values()).noneMatch(e -> e.name().equals(current)) ? Collections.emptySet()
@@ -234,8 +235,11 @@ final class MapContextActions
      * Add link shape context menu.
      * @param menu context menu
      * @param linkData link data
+     * @param editorMap editor map
+     * @param screenPoint clicked screen location
      */
-    private static void addLinkShapeContextMenu(final JPopupMenu menu, final MapLinkData linkData)
+    private static void addLinkShapeContextMenu(final JPopupMenu menu, final MapLinkData linkData, final EditorMap editorMap,
+            final Point2D screenPoint)
     {
         JMenuItem shapeMenu = new JMenu("Shape");
         String current = linkData.getShapeNode().getNodeName();
@@ -243,8 +247,8 @@ final class MapContextActions
         Icon check = IconUtil.of("Check24.png").imageSize(OtsEditor.ICON_SIZE, OtsEditor.ICON_SIZE).get();
         for (String shape : EditorMap.LINK_SHAPES)
         {
-            addContextMenuItem(shapeMenu, shape, current.equals(shape) ? check : null, () -> setShape(linkData, shape),
-                    linkData.getEditor());
+            addContextMenuItem(shapeMenu, shape, current.equals(shape) ? check : null,
+                    () -> setShape(editorMap, linkData, shape, screenPoint), linkData.getEditor());
         }
         menu.add(shapeMenu);
     }
@@ -803,14 +807,40 @@ final class MapContextActions
 
     /**
      * Sets link shape.
+     * @param editorMap editor map
      * @param linkData link data
      * @param shape shape
+     * @param screenPoint clicked screen location
      */
-    private static void setShape(final MapLinkData linkData, final String shape)
+    private static void setShape(final EditorMap editorMap, final MapLinkData linkData, final String shape,
+            final Point2D screenPoint)
     {
         linkData.getUndo().startAction(ActionType.OPTION, linkData.getShapeNode(), null);
         linkData.getShapeNode().setOption(linkData.getShapeNode().getOptions().stream().map((o) -> o.optionNode())
                 .filter((n) -> n.getNodeName().equals(shape)).findFirst().get());
+        if (editorMap.isAutoFixMode())
+        {
+            if (linkData.isArc())
+            {
+                Point2d world = editorMap.getSnappedWorldCoordinate(screenPoint);
+                if (world == null)
+                {
+                    return;
+                }
+                PolyLine2d centerLine = linkData.getCenterLine();
+                if (centerLine == null)
+                {
+                    return;
+                }
+                double f = centerLine.projectOrthogonalFractionalExtended(world);
+                boolean keepStart = f <= 0.5;
+                alignArc(editorMap, linkData, keepStart, false, new LinkedHashSet<>());
+            }
+            else if (linkData.isStraight())
+            {
+                alignStraightNodeDirections(editorMap, linkData, false, new LinkedHashSet<>());
+            }
+        }
     }
 
     /**
