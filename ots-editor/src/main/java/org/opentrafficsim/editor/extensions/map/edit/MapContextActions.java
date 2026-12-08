@@ -198,8 +198,12 @@ final class MapContextActions
         }
         else if (data.isBezier())
         {
-            String un = data.isWeightedBezier() ? "un" : "";
-            addContextMenuItem(menu, "Set " + un + "weighted", autoFix, () -> flipBezierWeighted(data), data.getEditor());
+            IconUtil checkIconUtil = IconUtil.of("Check24.png").imageSize(OtsEditor.ICON_SIZE, OtsEditor.ICON_SIZE);
+            if (!data.isWeightedBezier())
+            {
+                checkIconUtil.gray();
+            }
+            addContextMenuItem(menu, "Weighted", checkIconUtil.get(), () -> flipBezierWeighted(data), data.getEditor());
             addContextMenuItem(menu, "Minimize curvature", autoFix, () -> minimizeBezierCurvature(data), data.getEditor());
         }
         if (!data.isConnector())
