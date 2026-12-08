@@ -63,6 +63,6 @@ public class DefinitionsSaver implements EventListener, Consumer<XsdTreeNode>
     @Override
     public void accept(final XsdTreeNode node)
     {
-        this.editor.saveFileAs(node);
+        this.editor.saveFileAs(node, false);
     }
 }

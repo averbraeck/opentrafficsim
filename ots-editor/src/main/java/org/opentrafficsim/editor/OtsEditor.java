@@ -994,7 +994,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         JMenuItem saveAs = new JMenuItem("Save as...");
         fileMenu.add(saveAs);
         saveAs.addActionListener(
-                (a) -> saveFileAs(((XsdTreeTableModel) OtsEditor.this.treeTable.getTree().getModel()).getDataRoot()));
+                (a) -> saveFileAs(((XsdTreeTableModel) OtsEditor.this.treeTable.getTree().getModel()).getDataRoot(), true));
         fileMenu.add(new JSeparator());
         JMenuItem propertiesItem = new JMenuItem("Properties...");
         fileMenu.add(propertiesItem);
@@ -1052,7 +1052,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
                             }
                             return;
                         }
-                        if (loadFile(path.toFile(), "File loaded"))
+                        if (loadFile(path.toFile(), "File loaded") == null)
                         {
                             setCurrentFile(path);
                         }
@@ -1173,7 +1173,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
                     boolean loaded;
                     try
                     {
-                        loaded = loadFile(DocumentResource.of(file), "Autosave file loaded", basePath);
+                        loaded = loadFile(DocumentResource.of(file), "Autosave file loaded", basePath) == null;
                     }
                     catch (FileNotFoundException ex)
                     {
@@ -1992,13 +1992,14 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             dialogs().notification("The file cannot be read.", "Unable to open file");
             return;
         }
-        if (loadFile(path.toFile(), "File loaded"))
+        String message = loadFile(path.toFile(), "File loaded");
+        if (message == null)
         {
             setCurrentFile(path);
         }
         else
         {
-            dialogs().notification("Unable to read file.", "Unable to open file");
+            dialogs().notification(message, "Unable to open file");
         }
     }
 
@@ -2062,24 +2063,24 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      * Load file. On success it is stored in recent files, and the document URI is used as base for relative includes.
      * @param file file to load
      * @param postLoadStatus status message in status bar to show after loading
-     * @return whether the file was successfully loaded
+     * @return message describing failure, or {@code null} on success
      */
-    private boolean loadFile(final File file, final String postLoadStatus)
+    private String loadFile(final File file, final String postLoadStatus)
     {
         try
         {
-            boolean loaded = loadFile(DocumentResource.of(file), postLoadStatus, file.toURI());
-            if (loaded)
+            String message = loadFile(DocumentResource.of(file), postLoadStatus, file.toURI());
+            if (message == null)
             {
                 PROPERTIES_STORE.addToList(RECENT_FILES_KEY, file.toPath().normalize().toAbsolutePath().toString(),
                         PROPERTIES_STORE.getInteger(MAX_RECENT_FILES_KEY));
                 updateRecentFileMenu();
             }
-            return loaded;
+            return message;
         }
         catch (FileNotFoundException exception)
         {
-            return false;
+            return "File not found.";
         }
     }
 
@@ -2105,9 +2106,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
      * @param documentResource document resource
      * @param postLoadStatus status message in status bar to show after loading
      * @param basePath base URI against which relative includes are resolved, typically the document URI
-     * @return whether the file was successfully loaded
+     * @return message describing failure, or {@code null} on success
      */
-    private boolean loadFile(final DocumentResource documentResource, final String postLoadStatus, final URI basePath)
+    private String loadFile(final DocumentResource documentResource, final String postLoadStatus, final URI basePath)
     {
         Document document;
         try
@@ -2116,7 +2117,13 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         }
         catch (SAXException | IOException | ParserConfigurationException exception)
         {
-            return false; // nothing has been changed yet
+            return "Exception during parsing."; // nothing has been changed yet
+        }
+        if (!document.hasChildNodes() || !"ots:Ots".equals(document.getFirstChild().getNodeName()))
+        {
+            String hint = document.hasChildNodes() && document.getFirstChild().getNodeName().startsWith("ots")
+                    ? " Perhaps it is an include file." : "";
+            return "The opened file is not an OTS file." + hint;
         }
 
         // Phase 1, on the EDT: prepare an empty tree and the editor state for a bulk load.
@@ -2139,7 +2146,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             this.evalWrapper.setIgnoreEval(false);
             this.undo.setIgnoreChanges(false);
             EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
-            return false;
+            return "Exception during parsing.";
         }
 
         // Phase 2, behind a modal dialog: build the data structure. The root runs this on a background thread, see
@@ -2172,7 +2179,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         if (!loaded)
         {
             resetAfterFailedLoad();
-            return false;
+            return "Exception during parsing.";
         }
         this.undo.clear();
         setUnsavedChanges(false);
@@ -2181,7 +2188,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.navigation.clear();
         // knowing/changing the directory may change validation status through imports
         EdtQueue.invokeLater(() -> ((XsdTreeTableModel) this.treeTable.getTree().getModel()).refresh());
-        return true;
+        return null;
     }
 
     /**
@@ -2318,7 +2325,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         XsdTreeNodeRoot root = ((XsdTreeTableModel) this.treeTable.getTree().getModel()).getDataRoot();
         if (this.lastPath == null)
         {
-            saveFileAs(root);
+            saveFileAs(root, true);
             return;
         }
         if (save(this.lastPath.toFile(), root, true))
@@ -2331,8 +2338,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /**
      * Shows a dialog to define a file and saves in to it.
      * @param node root node of tree to save, can be a sub-tree of the full tree.
+     * @param storeAsRecent whether to store the file under recent files
      */
-    public void saveFileAs(final XsdTreeNode node)
+    public void saveFileAs(final XsdTreeNode node, final boolean storeAsRecent)
     {
         FileDialog fileDialog = new FileDialog(this, "Save XML", FileDialog.SAVE);
         if (this.lastPath != null && this.lastPath.getParent() != null)
@@ -2357,7 +2365,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         {
             path = path.resolveSibling(path.getFileName().toString() + ".xml");
         }
-        if (!save(path.toFile(), node, true))
+        if (!save(path.toFile(), node, storeAsRecent))
         {
             return;
         }
