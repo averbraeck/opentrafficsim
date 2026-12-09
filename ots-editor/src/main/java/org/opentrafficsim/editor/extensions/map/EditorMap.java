@@ -22,7 +22,6 @@ import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import javax.naming.NamingException;
@@ -55,7 +54,6 @@ import org.djutils.event.EventListener;
 import org.djutils.event.EventListenerMap;
 import org.djutils.event.EventProducer;
 import org.djutils.event.EventType;
-import org.djutils.event.LocalEventProducer;
 import org.djutils.event.reference.ReferenceType;
 import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
@@ -246,7 +244,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     private final Coalesced stripeSynchronization = new Coalesced(() ->
     {
         synchronizeStripes();
-        this.updater.update();
+        this.animationUpdate.request();
     });
 
     /** Schedules clearing of cached lane connection information. */
@@ -288,8 +286,8 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         }
     };
 
-    /** Updater of map animation. */
-    private final MapUpdater updater = new MapUpdater();
+    /** Coalesced updater of map animation. */
+    private final Coalesced animationUpdate = new Coalesced(() -> fireEvent(AnimatorInterface.UPDATE_ANIMATION_EVENT));
 
     /**
      * Constructor.
@@ -305,9 +303,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         this.editor = editor;
         this.editor.getUndo().addListener(this, Undo.UNDO_EVENT);
 
-        this.visualizationPanel = new MapVisualizationPanel(new Bounds2d(500, 500), this.updater, contextualized.getContext());
+        this.visualizationPanel = new MapVisualizationPanel(new Bounds2d(500, 500), this, contextualized.getContext());
         this.visualizationPanel.setShowGrid(OtsEditor.PROPERTIES_STORE.getOptionalBoolean("map.grid").orElse(true));
-        this.updater.addListener(this.visualizationPanel, AnimatorInterface.UPDATE_ANIMATION_EVENT);
+        this.addListener(this.visualizationPanel, AnimatorInterface.UPDATE_ANIMATION_EVENT);
         this.visualizationPanel.setBackground(Color.GRAY);
         this.visualizationPanel.setShowToolTip(false);
         editor.addListener(this, OtsEditor.NEW_FILE);
@@ -512,7 +510,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             this.visualizationPanel.setShowGrid(!this.visualizationPanel.isShowGrid());
             OtsEditor.PROPERTIES_STORE.setBoolean("map.grid", this.visualizationPanel.isShowGrid());
-            this.updater.update();
+            this.animationUpdate.request();
         });
         this.toolPanel.add(grid);
         this.toolPanel.add(Box.createHorizontalStrut(5));
@@ -541,7 +539,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             updateLinkTypeColor(linkData);
         }
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -923,7 +921,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             notifyNetworkFlattenerListenerChanged();
         }
         // When a node is restored, child nodes may also be restored later.
-        EdtQueue.invokeLater(this.updater::update);
+        EdtQueue.invokeLater(this.animationUpdate::request);
     }
 
     /**
@@ -963,7 +961,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             }
             notifyNetworkFlattenerListenerChanged();
         }
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -1008,7 +1006,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             }
             notifyNetworkFlattenerListenerChanged();
         }
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -1032,7 +1030,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                 add(selected);
             }
         }
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -1050,7 +1048,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
                 updateDefinedItem(node);
             }
         }
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -1400,7 +1398,8 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             throw new UnsupportedOperationException("Node cannot be added by the map editor.");
         }
         data.update();
-        data.addListener((e) -> this.updater.update(), MapData.MAP_DATA_CHANGED);
+        // data.destroy() performs removeAllListeners(); 
+        data.addListener((e) -> this.animationUpdate.request(), MapData.MAP_DATA_CHANGED);
         this.datas.put(node, data);
     }
 
@@ -1708,15 +1707,15 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     public void addAnimation(final Renderable2d<?> animation)
     {
         this.visualizationPanel.objectAdded(animation);
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
-     * Update via updater. The updater will collect multiple updates in to a single update.
+     * Request a coalesced map animation update. Multiple requests are merged into a single update.
      */
     public void update()
     {
-        this.updater.update();
+        this.animationUpdate.request();
     }
 
     /**
@@ -1810,55 +1809,4 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
             }
         }
     }
-
-    /**
-     * Event producer that fires an update animation event.
-     */
-    public static class MapUpdater extends LocalEventProducer
-    {
-
-        /** Whether an update is currently queued. */
-        private final AtomicBoolean updateQueued = new AtomicBoolean();
-
-        /**
-         * Constructor.
-         */
-        public MapUpdater()
-        {
-            //
-        }
-
-        /**
-         * Fire update animation event.
-         */
-        public void update()
-        {
-            if (!this.updateQueued.compareAndSet(false, true))
-            {
-                return;
-            }
-            EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
-            {
-                @Override
-                public void run()
-                {
-                    try
-                    {
-                        fireEvent(AnimatorInterface.UPDATE_ANIMATION_EVENT);
-                    }
-                    finally
-                    {
-                        MapUpdater.this.updateQueued.set(false);
-                    }
-                }
-
-                @Override
-                public void discard()
-                {
-                    MapUpdater.this.updateQueued.set(false);
-                }
-            });
-        }
-    }
-
 }
