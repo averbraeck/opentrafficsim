@@ -204,12 +204,21 @@ final class MapContextActions
             {
                 checkIconUtil.gray();
             }
-            addContextMenuItem(menu, "Weighted", checkIconUtil.get(), () -> flipBezierWeighted(data), data.getEditor());
             addContextMenuItem(menu, "Minimize curvature", autoFix, () -> minimizeBezierCurvature(data), data.getEditor());
+            addContextMenuItem(menu, "Weighted", checkIconUtil.get(), () -> flipBezierWeighted(data), data.getEditor());
         }
         if (!data.isConnector())
         {
             Point2D clickPoint = event.getPoint();
+
+            addLinkShapeContextMenu(menu, data, editorMap, clickPoint);
+            String current = data.getNode().getAttributeValueOrDefault("Priority");
+            Set<Priority> currentPriority = current == null ? Set.of(Priority.NONE)
+                    : Arrays.stream(Priority.values()).noneMatch(e -> e.name().equals(current)) ? Collections.emptySet()
+                            : Set.of(Priority.valueOf(current));
+
+            addPriorityContextMenu(menu, List.of(data), currentPriority);
+
             Icon icon = IconUtil.of("Node24.png").imageSize(OtsEditor.ICON_SIZE, OtsEditor.ICON_SIZE).get();
             addContextMenuItem(menu, "Split link", icon, () ->
             {
@@ -219,14 +228,6 @@ final class MapContextActions
                     data.getEditor().getUndo().setPostActionShowNode(newLink);
                 }
             }, data.getEditor());
-
-            addLinkShapeContextMenu(menu, data, editorMap, clickPoint);
-            String current = data.getNode().getAttributeValueOrDefault("Priority");
-            Set<Priority> currentPriority = current == null ? Set.of(Priority.NONE)
-                    : Arrays.stream(Priority.values()).noneMatch(e -> e.name().equals(current)) ? Collections.emptySet()
-                            : Set.of(Priority.valueOf(current));
-            menu.add(new JSeparator());
-            addPriorityContextMenu(menu, List.of(data), currentPriority);
         }
         // otherwise no items; menu will be skipped
     }
