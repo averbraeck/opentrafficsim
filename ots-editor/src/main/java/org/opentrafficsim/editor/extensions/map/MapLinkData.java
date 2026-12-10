@@ -13,7 +13,6 @@ import java.util.Map.Entry;
 import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.djunits.value.vdouble.scalar.Angle;
 import org.djunits.value.vdouble.scalar.Direction;
@@ -1405,8 +1404,14 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         /** Subscriptions to the shape, its availability, and the current shape node. */
         private final RebindableSubscriptions shapeSubscriptions = new RebindableSubscriptions();
 
-        /** Whether a shape refresh is scheduled. */
-        private final AtomicBoolean shapeRefreshPending = new AtomicBoolean();
+        /** Coalesced refresh of the shape node. */
+        private final Coalesced shapeRefresh = new Coalesced(() ->
+        {
+            if (!MapLinkData.this.destroyed)
+            {
+                refreshShapeNode();
+            }
+        });
 
         /** Listener to flattener, if locally defined. */
         private FlattenerListener localFattenerListener;
@@ -1461,7 +1466,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             this.shapeSubscriptions.add(Subscriptions.created(link, this::isShapeNode, (node) ->
             {
                 this.shapeNode = node;
-                scheduleShapeRefresh();
+                this.shapeRefresh.request();
             }));
             this.shapeSubscriptions.addRebindable(RebindableSubscriptions.rebindableSubtree(() -> this.shapeNode,
                     (event) -> updateShape(), Subscriptions.NODE_EVENT_TYPES));
@@ -1471,7 +1476,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                 this.shapeNode = null;
                 this.shapeSubscriptions.rebind();
                 updateShape();
-                scheduleShapeRefresh();
+                this.shapeRefresh.request();
             }));
             this.flattenerSubscriptions.addRebindable(RebindableSubscriptions.rebindable(() -> this.localFattenerListener,
                     (event) -> setDirtyAndCheckValidity(), SubtreeListener.CHANGE_EVENT));
@@ -1530,7 +1535,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                     // Use the new shape immediately so that consumers see the same shape as the tree. Content-dependent
                     // work is refreshed later, as during a copy the new shape node does not have its content yet.
                     this.shapeNode = node;
-                    scheduleShapeRefresh();
+                    this.shapeRefresh.request();
                 }
                 else if (node != null && this.shapeNode != null && node.getParent() != null
                         && node.getParent().equals(this.shapeNode))
@@ -1556,35 +1561,6 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         {
             return selected != null && selected.getParent() != null && selected.getParent().equals(this.linkNode)
                     && EditorMap.LINK_SHAPES.contains(selected.getNodeName()) && !selected.equals(this.shapeNode);
-        }
-
-        /**
-         * Schedules a refresh of the shape node, so that the new shape node can first be fully copied.
-         */
-        private void scheduleShapeRefresh()
-        {
-            if (!this.shapeRefreshPending.compareAndSet(false, true))
-            {
-                return;
-            }
-            EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
-            {
-                @Override
-                public void run()
-                {
-                    ShapeListener.this.shapeRefreshPending.set(false);
-                    if (!MapLinkData.this.destroyed)
-                    {
-                        refreshShapeNode();
-                    }
-                }
-
-                @Override
-                public void discard()
-                {
-                    ShapeListener.this.shapeRefreshPending.set(false);
-                }
-            });
         }
 
         /**
