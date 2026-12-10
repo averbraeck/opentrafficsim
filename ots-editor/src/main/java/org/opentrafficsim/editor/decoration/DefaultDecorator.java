@@ -13,11 +13,12 @@ import org.opentrafficsim.base.logger.Logger;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
-import org.opentrafficsim.editor.decoration.string.AttributesStringFunction;
 import org.opentrafficsim.editor.decoration.string.ChoiceNodeStringFunction;
 import org.opentrafficsim.editor.decoration.string.ClassNameTypeStringFunction;
 import org.opentrafficsim.editor.decoration.string.CorrelationStringFunction;
 import org.opentrafficsim.editor.decoration.string.OdOptionsItemStringFunction;
+import org.opentrafficsim.editor.decoration.string.TemplateDistFunction;
+import org.opentrafficsim.editor.decoration.string.ValuesStringFunction;
 import org.opentrafficsim.editor.decoration.string.XiIncludeStringFunction;
 import org.opentrafficsim.editor.decoration.validation.AttributesNotEqualValidator;
 import org.opentrafficsim.editor.decoration.validation.KeyValidator;
@@ -63,7 +64,7 @@ public final class DefaultDecorator
     {
         setCustomIcons(editor);
         setupTabs(editor);
-        setupAttributeStringFunctions(editor);
+        setupValueStringFunctions(editor);
         setupValidators(editor);
 
         new AutomaticLinkId(editor);
@@ -197,35 +198,42 @@ public final class DefaultDecorator
     }
 
     /**
-     * Sets up attribute string functions.
+     * Sets up value string functions.
      * @param editor editor
      */
-    private static void setupAttributeStringFunctions(final OtsEditor editor)
+    private static void setupValueStringFunctions(final OtsEditor editor)
     {
-        new AttributesStringFunction(editor, XsdPaths.LINK + ".LaneOverride", "Lane");
-        new AttributesStringFunction(editor, XsdPaths.LINK + ".StripeOverride", "Stripe");
-        new AttributesStringFunction(editor, XsdPaths.LINK + ".TrafficLight", "Lane");
-        new AttributesStringFunction(editor, "Ots.Demand.Od.Cell", "Origin", "Destination", "Category");
-        new AttributesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.Markov.State", "GtuType", "Parent",
-                "Correlation");
-        new AttributesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.LaneBiases.DefinedLaneBias", "GtuType");
-        new AttributesStringFunction(editor, "Ots.Demand.Generator", "Link", "Lane");
-        new AttributesStringFunction(editor, "Ots.Control.FixedTime.SignalGroup.TrafficLight", "Link", "Lane",
-                "TrafficLightId");
-        new AttributesStringFunction(editor, "Ots.Control.FixedTime.Cycle", "SignalGroupId", "Offset", "PreGreen", "Green",
-                "Yellow");
-        new AttributesStringFunction(editor, ".LaneBias", "GtuType");
-        new AttributesStringFunction(editor, "LaneOverride.Compatibility", "GtuType", "Compatible");
-        new AttributesStringFunction(editor, "LaneType.Compatibility", "GtuType", "Compatible");
-        new AttributesStringFunction(editor, "LinkType.Compatibility", "GtuType", "Compatible");
-        new AttributesStringFunction(editor, "DetectorType.Compatibility", "GtuType", "Compatible");
-        new AttributesStringFunction(editor, "Ots.Models.Model.GtuTypeParameters", "GtuType");
-        new AttributesStringFunction(editor, "Ots.Models.Model.TacticalPlanner.Lmrs.GtuTypeModel", "GtuType");
+        new ValuesStringFunction(editor, XsdPaths.LINK + ".LaneOverride", "@Lane");
+        new ValuesStringFunction(editor, XsdPaths.LINK + ".StripeOverride", "@Stripe");
+        new ValuesStringFunction(editor, XsdPaths.LINK + ".TrafficLight", "@Lane");
+        new ValuesStringFunction(editor, "Ots.Demand.Od.Cell", "@Origin", "@Destination", "@Category");
+        new ValuesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.Markov.State", "@GtuType", "@Parent",
+                "@Correlation");
+        new ValuesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.LaneBiases.DefinedLaneBias", "@GtuType");
+        new ValuesStringFunction(editor, "Ots.Demand.Generator", "@Link", "@Lane");
+        new ValuesStringFunction(editor, "Ots.Control.FixedTime.SignalGroup.TrafficLight", "@Link", "@Lane", "@TrafficLightId");
+        new ValuesStringFunction(editor, "Ots.Control.FixedTime.Cycle", "@SignalGroupId", "@Offset", "@PreGreen", "@Green",
+                "@Yellow");
+        new ValuesStringFunction(editor, ".LaneBias", "@GtuType");
+        new ValuesStringFunction(editor, ".LaneOverride.Compatibility", "@GtuType", "@Compatible");
+        new ValuesStringFunction(editor, ".LaneType.Compatibility", "@GtuType", "@Compatible");
+        new ValuesStringFunction(editor, ".LinkType.Compatibility", "@GtuType", "@Compatible");
+        new ValuesStringFunction(editor, ".DetectorType.Compatibility", "@GtuType", "@Compatible");
+        new ValuesStringFunction(editor, "Ots.Models.Model.GtuTypeParameters", "@GtuType");
+        new ValuesStringFunction(editor, "Ots.Models.Model.TacticalPlanner.Lmrs.GtuTypeModel", "@GtuType");
+        new ValuesStringFunction(editor, XsdPaths.DEFINED_ROADLAYOUT + ".Stripe", "@StripeType");
+        new ValuesStringFunction(editor, XsdPaths.ROADLAYOUT + ".Stripe", ".DefinedStripe");
+        new ValuesStringFunction(editor, ".RoadLayout.Lane", ".Width");
+        new ValuesStringFunction(editor, ".RoadLayout.Shoulder", ".Width");
+        new ValuesStringFunction(editor, ".TemporalSpeedLimit.SpeedLimit", "@StartTimeOfDay");
+        new ValuesStringFunction(editor, ".GapDash", ".Gap", ".Dash");
+
         new OdOptionsItemStringFunction(editor);
         new ClassNameTypeStringFunction(editor);
         new XiIncludeStringFunction(editor);
         new ChoiceNodeStringFunction(editor);
         new CorrelationStringFunction(editor);
+        new TemplateDistFunction(editor);
     }
 
     /**

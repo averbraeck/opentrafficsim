@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -96,6 +97,18 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     /** Filter column. */
     private final Supplier<String> filterColumn;
 
+    /** Last filter text supplied by the UI for which the normalized filter was determined. */
+    private String filterTextSource;
+
+    /** Normalized active filter text, or {@code null} if no filter is active. */
+    private String normalizedFilter;
+
+    /** Cache of node visibility for the current filter, to avoid repeated recursive scans and label construction. */
+    private final Map<XsdTreeNode, Boolean> visibilityCache = new IdentityHashMap<>();
+
+    /** Filter for which the visibility cache is valid. */
+    private String visibilityFilter;
+
     /**
      * Constructor.
      * @param document XSD document.
@@ -136,6 +149,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         XsdTreeNode potentialRoot = root == null ? this.dataStructureRoot : root;
         if (!Objects.equal(potentialRoot, this.root))
         {
+            this.visibilityCache.clear();
+            this.visibilityFilter = null;
             this.root = potentialRoot;
             fireTreeStructureChangedIfNotModalBulk(this, new Object[] {this.root}, null, null);
         }
@@ -187,6 +202,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return; // the tree is shown empty; endModalBulk() refreshes
         }
+        this.visibilityCache.clear();
+        this.visibilityFilter = null;
         this.inserted.clear();
         if (this.root != null)
         {
@@ -301,6 +318,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return; // bulk changes, e.g. loading a file, are followed by a refresh
         }
+        this.visibilityCache.clear();
+        this.visibilityFilter = null;
         this.updatingSelection = true;
         boolean structuralEvent = true;
         try
@@ -718,10 +737,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
      */
     private void markInserted(final XsdTreeNode node)
     {
-        if (pathTo(node) == null)
-        {
-            return;
-        }
+        // Callers only pass nodes that are part of the visible tree, and recursion only follows visible children. Checking
+        // pathTo() for every node was a significant cost when applying a filter, as it builds the full path for each node.
         this.inserted.add(node);
         for (XsdTreeNode child : visibleChildren(node))
         {
@@ -769,11 +786,15 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             return null;
         }
         String text = this.filterText.get();
-        if (text == null || text.isEmpty())
+        if (!Objects.equal(text, this.filterTextSource))
         {
-            return null;
+            this.filterTextSource = text;
+            this.normalizedFilter = text == null || text.isEmpty() ? null
+                    : text.toLowerCase(Locale.ROOT).replace(XsdTreeNodeUtil.THIN_SPACE, " ");
+            this.visibilityCache.clear();
+            this.visibilityFilter = null;
         }
-        return text.toLowerCase(Locale.ROOT).replace(XsdTreeNodeUtil.THIN_SPACE, " ");
+        return this.normalizedFilter;
     }
 
     /**
@@ -810,22 +831,30 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return true;
         }
+        if (!Objects.equal(this.visibilityFilter, filter))
+        {
+            this.visibilityCache.clear();
+            this.visibilityFilter = filter;
+        }
+        Boolean cached = this.visibilityCache.get(node);
+        if (cached != null)
+        {
+            return cached;
+        }
         String col = getFilterColumn();
         String value = "Item".equals(col) ? node.toString() : ("Id".equals(col) ? (node.isIdentifiable() ? node.getId() : null)
                 : (node.isEditable() ? node.getValue() : null));
-        if (matchesFilter(value, filter))
+        boolean visible = matchesFilter(value, filter);
+        if (!visible)
         {
-            return true;
-        }
-        int childCount = node.getChildCount();
-        for (int i = 0; i < childCount; i++)
-        {
-            if (isVisible(node.getChild(i), filter))
+            int childCount = node.getChildCount();
+            for (int i = 0; i < childCount && !visible; i++)
             {
-                return true;
+                visible = isVisible(node.getChild(i), filter);
             }
         }
-        return false;
+        this.visibilityCache.put(node, visible);
+        return visible;
     }
 
     /**
@@ -840,12 +869,55 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         {
             return false;
         }
-        String lower = label.toLowerCase(Locale.ROOT);
-        if (lower.replace(XsdTreeNodeUtil.THIN_SPACE, " ").contains(filter))
+        return containsFilter(label, filter, false) || containsFilter(label, filter, true);
+    }
+
+    /**
+     * Searches for the filter in the label, optionally treating thin spaces as regular spaces. Thin spaces are otherwise
+     * ignored. Matching is case-insensitive.
+     * @param label label to search in
+     * @param filter normalized lower-case filter text
+     * @param thinAsSpace whether thin spaces should be treated as regular spaces
+     * @return whether the filter is contained in the label
+     */
+    private static boolean containsFilter(final String label, final String filter, final boolean thinAsSpace)
+    {
+        char thin = XsdTreeNodeUtil.THIN_SPACE.charAt(0);
+        int labelLength = label.length();
+        int filterLength = filter.length();
+        for (int start = 0; start < labelLength; start++)
         {
-            return true;
+            if (!thinAsSpace && label.charAt(start) == thin)
+            {
+                continue;
+            }
+            int labelIndex = start;
+            int filterIndex = 0;
+            while (labelIndex < labelLength && filterIndex < filterLength)
+            {
+                char labelCharacter = label.charAt(labelIndex);
+                if (labelCharacter == thin)
+                {
+                    if (!thinAsSpace)
+                    {
+                        labelIndex++;
+                        continue;
+                    }
+                    labelCharacter = ' ';
+                }
+                if (Character.toLowerCase(labelCharacter) != filter.charAt(filterIndex))
+                {
+                    break;
+                }
+                labelIndex++;
+                filterIndex++;
+            }
+            if (filterIndex == filterLength)
+            {
+                return true;
+            }
         }
-        return lower.replace(XsdTreeNodeUtil.THIN_SPACE, "").contains(filter);
+        return false;
     }
 
     /**
@@ -875,7 +947,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
         for (int i = index + 1; i < path.size(); i++)
         {
             XsdTreeNode parent = path.get(i - 1);
-            if (!parent.isActive() || !visibleChildren(parent).contains(path.get(i)))
+            if (!parent.isActive() || (filter != null && !isVisible(path.get(i), filter)))
             {
                 return null; // node is not part of the visible tree
             }

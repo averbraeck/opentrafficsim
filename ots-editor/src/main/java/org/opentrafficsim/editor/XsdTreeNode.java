@@ -233,6 +233,9 @@ public class XsdTreeNode extends LocalEventProducer
     /** The description, may be {@code null}. */
     private String description;
 
+    /** Cached short string for nodes where it can not change. */
+    private String shortStringCache;
+
     /** Validators for the node itself, e.g. a check on not being a duplicate node within the parent. */
     private Set<Function<XsdTreeNode, String>> nodeValidators = new LinkedHashSet<>();
 
@@ -2098,11 +2101,18 @@ public class XsdTreeNode extends LocalEventProducer
             }
             return stringBuilder.toString();
         }
-        if (this.xsdNode.getNodeName().equals("xi:include"))
+        if (this.shortStringCache == null)
         {
-            return "Include";
+            if (this.xsdNode.getNodeName().equals("xi:include"))
+            {
+                this.shortStringCache = "Include";
+            }
+            else
+            {
+                this.shortStringCache = OtsSimulationPanel.separatedName(getNodeName());
+            }
         }
-        return OtsSimulationPanel.separatedName(getNodeName());
+        return this.shortStringCache;
     }
 
     /**
@@ -2167,6 +2177,19 @@ public class XsdTreeNode extends LocalEventProducer
             }
         }
         return string.toString();
+    }
+
+    /**
+     * Returns the result of the string function, of any.
+     * @return result of the string function, of any
+     */
+    public Optional<String> getStringFunctionString()
+    {
+        if (this.stringFunction != null)
+        {
+            return Optional.ofNullable(this.stringFunction.apply(this));
+        }
+        return Optional.empty();
     }
 
     // ====== Restrictions ======
