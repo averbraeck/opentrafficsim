@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import org.djutils.event.Event;
@@ -16,7 +15,7 @@ import org.djutils.event.EventListener;
 import org.djutils.event.EventProducer;
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
-import org.opentrafficsim.editor.EdtQueue;
+import org.opentrafficsim.editor.Coalesced;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
@@ -105,8 +104,14 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     /** Whether a full update of all validated nodes is pending. */
     private boolean pendingFullUpdate = false;
 
-    /** Whether a deferred validation pass is already scheduled on the event dispatch thread. */
-    private final AtomicBoolean validationScheduled = new AtomicBoolean(false);
+    /** Schedules a coalesced validation pass on the event dispatch thread. */
+    private final Coalesced validation = new Coalesced(this::runPendingUpdates).onDiscard(() ->
+    {
+        this.pendingNodes.clear();
+        this.pendingLinks.clear();
+        this.pendingLayouts.clear();
+        this.pendingFullUpdate = false;
+    });
 
     /** Boolean supplier with logic on when to ignore validation. */
     private final Supplier<Boolean> ignoreValidation;
@@ -314,7 +319,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     private void requestUpdate(final XsdTreeNode node)
     {
         this.pendingNodes.add(node);
-        scheduleValidation();
+        this.validation.request();
     }
 
     /**
@@ -324,7 +329,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     private void requestUpdateAllByLink(final XsdTreeNode link)
     {
         this.pendingLinks.add(link);
-        scheduleValidation();
+        this.validation.request();
     }
 
     /**
@@ -334,7 +339,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     private void requestUpdateAllByLayout(final XsdTreeNode layout)
     {
         this.pendingLayouts.add(layout);
-        scheduleValidation();
+        this.validation.request();
     }
 
     /**
@@ -343,37 +348,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     private void requestUpdateAllActive()
     {
         this.pendingFullUpdate = true;
-        scheduleValidation();
-    }
-
-    /**
-     * Schedules one validation pass on the event dispatch thread if none is pending yet.
-     */
-    private void scheduleValidation()
-    {
-        if (!this.validationScheduled.compareAndSet(false, true))
-        {
-            return;
-        }
-        EdtQueue.invokeLater(new EdtQueue.DiscardableRunnable()
-        {
-            @Override
-            public void run()
-            {
-                runPendingUpdates();
-            }
-
-            @Override
-            public void discard()
-            {
-                // the work concerns nodes that were thrown away with a failed load
-                RoadLayoutElementValidator.this.validationScheduled.set(false);
-                RoadLayoutElementValidator.this.pendingNodes.clear();
-                RoadLayoutElementValidator.this.pendingLinks.clear();
-                RoadLayoutElementValidator.this.pendingLayouts.clear();
-                RoadLayoutElementValidator.this.pendingFullUpdate = false;
-            }
-        });
+        this.validation.request();
     }
 
     /**
@@ -381,7 +356,6 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
      */
     private void runPendingUpdates()
     {
-        this.validationScheduled.set(false);
         boolean full = this.pendingFullUpdate;
         Set<XsdTreeNode> nodes = new LinkedHashSet<>(this.pendingNodes);
         Set<XsdTreeNode> links = new LinkedHashSet<>(this.pendingLinks);

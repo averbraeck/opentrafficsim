@@ -21,6 +21,9 @@ public class Coalesced
     /** Runnable. */
     private final Runnable runnable;
 
+    /** Runnable to run when the scheduled execution is discarded. */
+    private Runnable discardRunnable;
+
     /**
      * Constructor.
      * @param runnable runnable
@@ -29,6 +32,19 @@ public class Coalesced
     {
         Throw.whenNull(runnable, "runnable");
         this.runnable = runnable;
+    }
+
+    /**
+     * Sets a runnable to execute when a scheduled execution is discarded.
+     * @param discardRunnable runnable to execute on discard
+     * @return this coalesced instance for method chaining
+     */
+    @SuppressWarnings("checkstyle:hiddenfield")
+    public Coalesced onDiscard(final Runnable discardRunnable)
+    {
+        Throw.whenNull(discardRunnable, "discardRunnable");
+        this.discardRunnable = discardRunnable;
+        return this;
     }
 
     /**
@@ -45,20 +61,18 @@ public class Coalesced
             @Override
             public void run()
             {
-                try
-                {
-                    Coalesced.this.runnable.run();
-                }
-                finally
-                {
-                    Coalesced.this.scheduled.set(false);
-                }
+                Coalesced.this.scheduled.set(false);
+                Coalesced.this.runnable.run();
             }
 
             @Override
             public void discard()
             {
-                Coalesced.this.scheduled.set(false);
+                Runnable onDiscard = Coalesced.this.discardRunnable;
+                if (onDiscard != null)
+                {
+                    onDiscard.run();
+                }
             }
         });
     }
