@@ -68,6 +68,9 @@ public class MapNodeData extends MapData implements NodeData, EventListener
     /** Color. */
     private Color color = NodeData.super.getColor();
 
+    /** Link that triggered invalid color. */
+    private XsdTreeNode invalidConnection;
+
     /**
      * Constructor.
      * @param map map.
@@ -191,7 +194,7 @@ public class MapNodeData extends MapData implements NodeData, EventListener
             return;
         }
         XsdTreeNode node = getNode();
-        if (!node.equals(linkData.getStartNode()) && !node.equals(linkData.getEndNode()))
+        if (!node.equals(linkData.getStartNode()) && !node.equals(linkData.getEndNode()) && linkNode != this.invalidConnection)
         {
             return;
         }
@@ -227,6 +230,7 @@ public class MapNodeData extends MapData implements NodeData, EventListener
         XsdTreeNode parent = node == null ? null : node.getParent();
         if (parent == null)
         {
+            this.invalidConnection = null;
             this.color = NodeData.super.getColor();
             return;
         }
@@ -255,6 +259,7 @@ public class MapNodeData extends MapData implements NodeData, EventListener
             double linkEndPointDirection = atStart ? designLine.getStartDirection() : designLine.getEndDirection();
             if (Math.abs(AngleUtil.normalizeAroundZero(linkEndPointDirection - loc.dirZ)) > INVALID_ANG)
             {
+                this.invalidConnection = child;
                 this.color = INVALID_COLOR;
                 return;
             }
@@ -263,10 +268,12 @@ public class MapNodeData extends MapData implements NodeData, EventListener
             Point2d offsetLocation = OtsGeometryUtil.offsetPoint(loc, offset == null ? 0.0 : offset.si);
             if (linkEndPointPoint.distance(offsetLocation) > INVALID_DIST)
             {
+                this.invalidConnection = child;
                 this.color = INVALID_COLOR;
                 return;
             }
         }
+        this.invalidConnection = null;
         this.color = NodeData.super.getColor();
     }
 

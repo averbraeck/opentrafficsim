@@ -192,7 +192,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     /** Schedules a rebuild of dirty geometry and layout. */
     private final Coalesced rebuild = new Coalesced(() ->
     {
-        if (!this.destroyed)
+        if (!this.destroyed && isValid())
         {
             checkDirtyGeometry();
         }
@@ -548,14 +548,14 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             XsdTreeNode connector = this.connectorNode.get().orElse(null);
             if (centroidNode == null || connector == null)
             {
-                setInvalid();
+                setInvalidAndNotifyOnChange();
                 return;
             }
             executeForAttribute((v) -> this.pointStart = v, centroidNode, "Coordinate", Adapters.get(Point2d.class));
             executeForAttribute((v) -> this.pointEnd = v, connector, "Coordinate", Adapters.get(Point2d.class));
             if (this.pointStart == null || this.pointEnd == null)
             {
-                setInvalid();
+                setInvalidAndNotifyOnChange();
                 return;
             }
             setValid();
@@ -568,7 +568,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         if (startNode == null || endNode == null || startNode.equals(endNode) || this.shapeListener == null
                 || this.shapeListener.shapeNode == null)
         {
-            setInvalid();
+            setInvalidAndNotifyOnChange();
             return;
         }
         executeForAttribute((v) -> this.pointStart = v, startNode, "Coordinate", Adapters.get(Point2d.class));
@@ -577,11 +577,24 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
         executeForAttribute((v) -> this.directionEnd = v, endNode, "Direction", Adapters.get(Direction.class));
         if (this.pointStart == null || this.pointEnd == null)
         {
-            setInvalid();
+            setInvalidAndNotifyOnChange();
             return;
         }
 
         setValid();
+    }
+
+    /**
+     * Set as invalid and notify when the status changes.
+     */
+    private void setInvalidAndNotifyOnChange()
+    {
+        boolean wasValid = isValid();
+        setInvalid();
+        if (wasValid)
+        {
+            getMap().notifyLinkGeometryChanged(getNode());
+        }
     }
 
     /**
@@ -1732,6 +1745,12 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                                         break;
                                     case "A":
                                         this.a = Adapters.parseOrNull(getEval().get(), child.getValueOrDefault(), Length.class);
+                                        break;
+                                    case "Interpolated":
+                                        this.startCurvature = null;
+                                        this.endCurvature = null;
+                                        this.length = null;
+                                        this.a = null;
                                         break;
                                     default:
                                         throw new OtsRuntimeException(
