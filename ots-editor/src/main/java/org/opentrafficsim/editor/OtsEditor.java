@@ -188,6 +188,23 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     /** Worker for off-EDT calculation work and/or bulk work. */
     private final Worker worker = new Worker();
 
+    /**
+     * Listener that clears the highlight when the highlighted node is no longer a valid part of the tree, e.g. when undoing the
+     * creation of the node turns it into an inactive placeholder.
+     */
+    private final EventListener highlightValidityListener = (event) ->
+    {
+        if (this.worker.modalBulk)
+        {
+            return; // the tree is being built on another thread; no highlight can be valid
+        }
+        XsdTreeNode highlight = getHighlight();
+        if (highlight != null && !isValidHighlight(highlight))
+        {
+            setHighlight(null);
+        }
+    };
+
     /** Indent for first item shown in drop-down. */
     private int dropdownIndent = 0;
 
@@ -454,35 +471,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.rightSplitPane.setTopComponent(new JScrollPane(this.treeTable));
 
         // attributes table
-        DefaultTableColumnModel columns = new DefaultTableColumnModel();
-        for (int i = 0; i < this.attributesTableModel.getColumnCount(); i++)
-        {
-            TableColumn column = new TableColumn(i);
-            column.setHeaderValue(this.attributesTableModel.getColumnName(i));
-            columns.addColumn(column);
-        }
-        this.attributesTable = new JTable(this.attributesTableModel, columns)
-        {
-            /** Serialization version UID. */
-            private static final long serialVersionUID = 20260215L;
-
-            @Override
-            public void setBackground(final Color bg)
-            {
-                super.setBackground(bg);
-                setGridColor(bg);
-            }
-        };
-        this.attributesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        this.attributesTable.putClientProperty("terminateEditOnFocusLost", true);
-        this.attributesTable.setDefaultRenderer(String.class,
-                new AttributeCellRenderer(IconUtil.of("Information24.png").imageSize(16, 16).get()));
-        AttributesCellEditor editor = new AttributesCellEditor(this.attributesTable, this);
-        this.attributesTable.setDefaultEditor(String.class, editor);
-        this.attributesTable.addMouseListener(new AttributesMouseListener(this, this.attributesTable));
-        this.attributesTable.getSelectionModel()
-                .addListSelectionListener(new AttributesListSelectionListener(this, this.attributesTable));
-        AttributesTableModel.applyColumnWidth(this.attributesTable);
+        this.attributesTable = createAttributesTable();
         this.rightSplitPane.setBottomComponent(new JScrollPane(this.attributesTable));
         this.actions = new Actions(this, this.attributesTable);
         this.actions.setTreeTable(this.treeTable);
@@ -496,21 +485,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         add(this.statusLabel, BorderLayout.SOUTH);
         removeStatusLabel();
 
-        this.evalWrapper.addListener(() ->
-        {
-            if (!this.worker.bulkWork() && !this.worker.modalBulk)
-            {
-                EdtQueue.invokeLater(() ->
-                {
-                    // because any node value or attribute may become invalid from an expression returning something invalid
-                    if (!this.worker.modalBulk) // modal bulk work started after this was queued; finishModalBulk() invalidates
-                    {
-                        invalidateAndRepaint();
-                    }
-                });
-            }
-        });
-
+        registerEvaluationListener();
         pack();
     }
 
@@ -859,14 +834,16 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     }
 
     /**
-     * Highlight node.
+     * Highlight node. A node that is not (or no longer) a valid part of the tree, such as an inactive placeholder, clears the
+     * highlight.
      * @param node highlighted node, may be {@code null}
      */
     public void setHighlight(final XsdTreeNode node)
     {
+        XsdTreeNode highlight = node == null || isValidHighlight(node) ? node : null;
         XsdTreeTableModel model = (XsdTreeTableModel) this.treeTable.getTree().getModel();
         XsdTreeNode wasRoot = (XsdTreeNode) model.getRoot();
-        model.setRoot(node);
+        model.setRoot(highlight);
         XsdTreeNode isRoot = (XsdTreeNode) model.getRoot();
         if (!Objects.equal(wasRoot, isRoot))
         {
@@ -874,6 +851,40 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             this.selectionModel.clearSelection();
             this.attributesTable.getSelectionModel().clearSelection();
         }
+    }
+
+    /**
+     * Returns whether the node can be the root of the tree view, i.e. it is active (or included), all its ancestors are active,
+     * and it is still a child of its parent.
+     * @param node node
+     * @return whether the node can be the root of the tree view
+     */
+    private boolean isValidHighlight(final XsdTreeNode node)
+    {
+        if (this.treeTable == null)
+        {
+            return false;
+        }
+        XsdTreeNode dataRoot = ((XsdTreeTableModel) this.treeTable.getTree().getModel()).getDataRoot();
+        XsdTreeNode current = node;
+        while (current != null)
+        {
+            if (!(current.isActive() || current.isIncluded()))
+            {
+                return false;
+            }
+            if (current == dataRoot)
+            {
+                return true;
+            }
+            XsdTreeNode parent = current.getParent();
+            if (parent == null || !parent.isActive() || !parent.getChildren().contains(current))
+            {
+                return false; // removed from the tree, or an option of a choice that is no longer selected
+            }
+            current = parent;
+        }
+        return false;
     }
 
     /**
@@ -965,6 +976,44 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
     public void removeStatusLabel()
     {
         this.statusLabel.setText(" ");
+    }
+
+    /**
+     * Create attributes table.
+     * @return attributes table
+     */
+    private JTable createAttributesTable()
+    {
+        DefaultTableColumnModel columns = new DefaultTableColumnModel();
+        for (int i = 0; i < this.attributesTableModel.getColumnCount(); i++)
+        {
+            TableColumn column = new TableColumn(i);
+            column.setHeaderValue(this.attributesTableModel.getColumnName(i));
+            columns.addColumn(column);
+        }
+        JTable table = new JTable(this.attributesTableModel, columns)
+        {
+            /** Serialization version UID. */
+            private static final long serialVersionUID = 20260215L;
+
+            @Override
+            public void setBackground(final Color bg)
+            {
+                super.setBackground(bg);
+                setGridColor(bg);
+            }
+        };
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.putClientProperty("terminateEditOnFocusLost", true);
+        table.setDefaultRenderer(String.class,
+                new AttributeCellRenderer(IconUtil.of("Information24.png").imageSize(16, 16).get()));
+        AttributesCellEditor editor = new AttributesCellEditor(table, this);
+        table.setDefaultEditor(String.class, editor);
+        table.addMouseListener(new AttributesMouseListener(this, table));
+        table.getSelectionModel()
+                .addListSelectionListener(new AttributesListSelectionListener(this, table));
+        AttributesTableModel.applyColumnWidth(table);
+        return table;
     }
 
     /**
@@ -1078,6 +1127,27 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             }
         });
         this.recentFilesMenu.add(item);
+    }
+
+    /**
+     * Register eval listener.
+     */
+    private void registerEvaluationListener()
+    {
+        this.evalWrapper.addListener(() ->
+        {
+            if (!this.worker.bulkWork() && !this.worker.modalBulk)
+            {
+                EdtQueue.invokeLater(() ->
+                {
+                    // because any node value or attribute may become invalid from an expression returning something invalid
+                    if (!this.worker.modalBulk) // modal bulk work started after this was queued; finishModalBulk() invalidates
+                    {
+                        invalidateAndRepaint();
+                    }
+                });
+            }
+        });
     }
 
     /**
@@ -1345,6 +1415,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.rightSplitPane.setDividerLocation(dividerLocation);
 
         final XsdTreeNodeRoot root = treeModel.getDataRoot();
+        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.ACTIVATION_CHANGED);
+        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNodeRoot.NODE_REMOVED);
+        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.OPTION_CHANGED);
         if (this.changesListener != null)
         {
             this.changesListener.destroy();

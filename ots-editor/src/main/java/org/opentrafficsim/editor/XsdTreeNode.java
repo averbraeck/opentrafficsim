@@ -166,6 +166,15 @@ public class XsdTreeNode extends LocalEventProducer
     @SuppressWarnings("checkstyle:visibilitymodifier")
     List<XsdTreeNode> children;
 
+    /** True while Undo replays recorded changes; children are then restored from the recording, not generated. */
+    private static boolean replaying = false;
+
+    /** Nodes that got an empty placeholder list during replay, completed once the replay has finished. */
+    private static final List<XsdTreeNode> PLACEHOLDERS = new ArrayList<>();
+
+    /** Whether children is an empty placeholder created during replay. */
+    private boolean placeholderChildren = false;
+
     // ====== Attributes ======
 
     /** Attribute XSD nodes. */
@@ -587,6 +596,10 @@ public class XsdTreeNode extends LocalEventProducer
      */
     private int removeOptionFromParent()
     {
+        if (this.parent.children == null)
+        {
+            this.parent.children = new ArrayList<>();
+        }
         int removeIndex = this.parent.children.indexOf(this);
         if (removeIndex >= 0)
         {
@@ -694,8 +707,12 @@ public class XsdTreeNode extends LocalEventProducer
      * @param index index to insert the node.
      * @param child child node.
      */
-    public void setChild(final int index, final XsdTreeNode child)
+    void setChild(final int index, final XsdTreeNode child)
     {
+        if (this.children == null)
+        {
+            this.children = new ArrayList<>();
+        }
         if (index >= this.children.size())
         {
             this.children.add(child);
@@ -802,12 +819,29 @@ public class XsdTreeNode extends LocalEventProducer
     {
         if (this.children != null)
         {
-            return;
+            if (!this.placeholderChildren || replaying)
+            {
+                return;
+            }
+            this.placeholderChildren = false;
+            if (!this.children.isEmpty())
+            {
+                return; // restored by the replay
+            }
+            this.children = null; // nothing was restored; generate as usual
         }
         if (!this.active)
         {
             return;
         }
+        if (replaying)
+        {
+            this.children = new ArrayList<>();
+            this.placeholderChildren = true;
+            PLACEHOLDERS.add(this);
+            return;
+        }
+        this.placeholderChildren = false;
         this.children = new ArrayList<>();
         if (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE))
         {
@@ -911,6 +945,27 @@ public class XsdTreeNode extends LocalEventProducer
     public XsdTreeNode getParent()
     {
         return this.parent;
+    }
+
+    /**
+     * Set replay such that assured children are from replay, rather than model.
+     * @param replay replay
+     */
+    static void setReplaying(final boolean replay)
+    {
+        replaying = replay;
+        if (!replay)
+        {
+            List<XsdTreeNode> nodes = new ArrayList<>(PLACEHOLDERS);
+            PLACEHOLDERS.clear();
+            for (XsdTreeNode node : nodes)
+            {
+                if (node.placeholderChildren && node.parent != null)
+                {
+                    node.assureChildren();
+                }
+            }
+        }
     }
 
     // ====== Attributes ======
@@ -1266,13 +1321,17 @@ public class XsdTreeNode extends LocalEventProducer
             this.active = true;
             if (this.deactivated)
             {
-                if (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE) || this.isIncluded)
+                if (this.children != null && (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE) || this.isIncluded))
                 {
                     // included children
                     for (XsdTreeNode child : this.children)
                     {
                         child.setActive();
                     }
+                }
+                if (this.choice != null && this.equals(this.choice.selected))
+                {
+                    this.choice.active = true;
                 }
                 invalidate();
                 fireEvent(new Event(XsdTreeNodeRoot.ACTIVATION_CHANGED, new Object[] {this, true}));
@@ -1317,7 +1376,7 @@ public class XsdTreeNode extends LocalEventProducer
             invalidate();
             fireEvent(new Event(XsdTreeNode.ACTIVATION_CHANGED, new Object[] {this, false}));
             // included children
-            if (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE) || this.isIncluded)
+            if (this.children != null && (this.xsdNode.equals(XiIncludeNode.XI_INCLUDE) || this.isIncluded))
             {
                 for (XsdTreeNode child : this.children)
                 {
@@ -1748,7 +1807,8 @@ public class XsdTreeNode extends LocalEventProducer
             {
                 child.remove();
             }
-            this.children = null;
+            // only inactive optional nodes survive; keep them so undo restores the complete list
+            this.children = this.children.isEmpty() ? null : this.children;
         }
     }
 

@@ -1,6 +1,7 @@
 package org.opentrafficsim.editor;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
@@ -223,11 +224,19 @@ public class Undo implements EventListener, EventProducer
             // In case of Java 21: action.subActions.reversed().forEach((a) -> a.undo());
             Iterator<SubAction> iterator = action.subActions.descendingIterator();
             Logger.ots().trace("=== undo ===");
-            while (iterator.hasNext())
+            XsdTreeNode.setReplaying(true);
+            try
             {
-                SubAction a = iterator.next();
-                Logger.ots().trace(a);
-                a.undo();
+                while (iterator.hasNext())
+                {
+                    SubAction a = iterator.next();
+                    Logger.ots().trace(a);
+                    a.undo();
+                }
+            }
+            finally
+            {
+                XsdTreeNode.setReplaying(false);
             }
             if (action.type.equals(ActionType.REMOVE))
             {
@@ -282,11 +291,19 @@ public class Undo implements EventListener, EventProducer
         {
             Iterator<SubAction> iterator = action.subActions.iterator();
             Logger.ots().trace("=== redo ===");
-            while (iterator.hasNext())
+            XsdTreeNode.setReplaying(true);
+            try
             {
-                SubAction a = iterator.next();
-                Logger.ots().trace(a);
-                a.redo();
+                while (iterator.hasNext())
+                {
+                    SubAction a = iterator.next();
+                    Logger.ots().trace(a);
+                    a.redo();
+                }
+            }
+            finally
+            {
+                XsdTreeNode.setReplaying(false);
             }
             action.parent.children.forEach((n) -> n.invalidate());
             action.parent.invalidate();
@@ -350,6 +367,11 @@ public class Undo implements EventListener, EventProducer
                 node.parent = null;
             }, () ->
             {
+                if (parent.children == null)
+                {
+                    // the list existed when this node was created (the original index was computed from it), also for index -1
+                    parent.children = new ArrayList<>();
+                }
                 if (index >= 0)
                 {
                     parent.setChild(index, node);
@@ -371,7 +393,8 @@ public class Undo implements EventListener, EventProducer
                 {
                     // non selected choice node
                     node.parent = parent;
-                    root.fireEvent(XsdTreeNodeRoot.NODE_CREATED, new Object[] {node, parent, parent.children.indexOf(node)});
+                    root.fireEvent(XsdTreeNodeRoot.NODE_CREATED,
+                            new Object[] {node, parent, parent.children == null ? -1 : parent.children.indexOf(node)});
                 }
                 else
                 {
@@ -457,9 +480,13 @@ public class Undo implements EventListener, EventProducer
             XsdTreeNode previous = (XsdTreeNode) content[2];
             if (previous != null)
             {
+                // setOption() fires before the new option is activated, so this is the state to return to
+                final boolean choiceWasActive = node.choice.active;
                 add(new SubAction(() ->
                 {
                     node.setOption(previous); // invokes event
+                    node.choice.active = choiceWasActive;
+                    node.choice.invalidate();
                 }, () ->
                 {
                     previous.setOption(node); // invokes event

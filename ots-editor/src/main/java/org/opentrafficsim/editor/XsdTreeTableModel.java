@@ -152,6 +152,8 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             this.visibilityCache.clear();
             this.visibilityFilter = null;
             this.root = potentialRoot;
+            this.inserted.clear();
+            markInserted((XsdTreeNode) this.root);
             fireTreeStructureChangedIfNotModalBulk(this, new Object[] {this.root}, null, null);
         }
     }
@@ -370,7 +372,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     private void nodeCreated(final XsdTreeNode node)
     {
         XsdTreeNode parent = node.getParent();
-        if (parent == null || !parent.isActive())
+        if (parent == null || !parent.isActive() || !isInTreeStructure(parent))
         {
             return; // root, or parent is not visible
         }
@@ -385,12 +387,6 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             return; // node is not part of the visible tree (yet)
         }
         markInserted(node);
-        if (this.selectedNode == null || !this.selectedNode.equals(parent))
-        {
-            // A new node becomes the selection, unless it is created while its parent is selected. The latter typically
-            // happens when children are created lazily as a result of expanding the selected parent.
-            this.selectedNode = node;
-        }
         try
         {
             fireTreeNodesInsertedIfNotModalBulk(this, path, new int[] {index}, new Object[] {node});
@@ -400,6 +396,22 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             // fallback; we do not want the GUI to hang over this -- there is a hole somewhere in the registration
             fireTreeStructureChangedIfNotModalBulk(this, path, null, null);
         }
+    }
+
+    /**
+     * Returns whether the node is part of the tree structure. A choice node is only part of it as a placeholder (no option
+     * selected), and an option only when it is the selected option. Anything else is not shown, and neither are its children.
+     * @param node node
+     * @return whether the node is part of the tree structure
+     */
+    private static boolean isInTreeStructure(final XsdTreeNode node)
+    {
+        if (node.choice == null)
+        {
+            return true;
+        }
+        XsdTreeNode selected = node.choice.selected;
+        return node.equals(selected == null ? node.choice : selected);
     }
 
     /**

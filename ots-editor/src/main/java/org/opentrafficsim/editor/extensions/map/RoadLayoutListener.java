@@ -118,25 +118,6 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
         fireChange();
     }
 
-    /**
-     * Obtain a {@code Length} from the value of the given node. This method will return {@code null} for invalid values.
-     * @param valueNode node with value that is a length.
-     * @return value of the given node.
-     */
-    private Length getLength(final XsdTreeNode valueNode)
-    {
-        try
-        {
-            return valueNode.isActive() ? Adapters.get(Length.class).unmarshal(valueNode.getValueOrDefault()).get(getEval())
-                    : null;
-        }
-        catch (RuntimeException exception)
-        {
-            // probably an invalid length value specified
-            return null;
-        }
-    }
-
     @Override
     protected void destroyData()
     {
@@ -162,154 +143,9 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
         Map<XsdTreeNode, CseData> cseData = new LinkedHashMap<>();
         List<CseData> cseList = new ArrayList<>();
         Map<Object, Integer> indices = new LinkedHashMap<>();
-        List<XsdTreeNode> children = getNode().getChildCount() > 0 ? getNode().getChildren() : new ArrayList<>();
-        Iterator<OffsetElement> iterator = new Iterator<>()
-        {
-            /** Index. */
-            private int index = 0;
-
-            /** Cached start width. */
-            private Length widthStart;
-
-            /** Cached end width. */
-            private Length widthEnd;
-
-            /** Cached start offset. */
-            private Length offsetStart;
-
-            /** Cached end offset. */
-            private Length offsetEnd;
-
-            @Override
-            public boolean hasNext()
-            {
-                if (this.index >= children.size())
-                {
-                    return false;
-                }
-                while (!children.get(this.index).isValid() || !children.get(this.index).isActive()
-                        || children.get(this.index).getNodeName().equals("SpeedLimit"))
-                {
-                    this.index++;
-                    if (this.index >= children.size())
-                    {
-                        return false;
-                    }
-                }
-
-                // the following performs a further check whether the next element is ready
-                try
-                {
-                    XsdTreeNode node = children.get(this.index);
-                    ChildNodeFinder finder = new ChildNodeFinder(children.get(this.index));
-                    if (node.getNodeName().equals("Stripe"))
-                    {
-                        this.widthStart = Length.ZERO;
-                        this.widthEnd = Length.ZERO;
-                        if (finder.hasActiveChild("CenterOffset"))
-                        {
-                            this.offsetStart = getLength(finder.get());
-                            this.offsetEnd = this.offsetStart;
-                        }
-                        else if (finder.hasActiveChild("CenterOffsetStart"))
-                        {
-                            this.offsetStart = getLength(finder.get());
-                            this.offsetEnd = finder.hasActiveChild("CenterOffsetEnd") ? getLength(finder.get()) : null;
-                        }
-                        else
-                        {
-                            this.offsetStart = null;
-                            this.offsetEnd = null;
-                        }
-                    }
-                    else
-                    {
-                        if (finder.hasActiveChild("Width"))
-                        {
-                            this.widthStart = getLength(finder.get());
-                            this.widthEnd = this.widthStart;
-                        }
-                        else
-                        {
-                            this.widthStart = finder.hasActiveChild("WidthStart") ? getLength(finder.get()) : null;
-                            this.widthEnd = finder.hasActiveChild("WidthEnd") ? getLength(finder.get()) : null;
-                        }
-                        Length halfWidthStart = this.widthStart.times(0.5);
-                        Length halfWidthEnd = this.widthEnd.times(0.5);
-
-                        if (finder.hasActiveChild("CenterOffset"))
-                        {
-                            this.offsetStart = getLength(finder.get());
-                            this.offsetEnd = this.offsetStart;
-                        }
-                        else if (finder.hasActiveChild("LeftOffset"))
-                        {
-                            Length leftOffset = getLength(finder.get());
-                            this.offsetStart = leftOffset.minus(halfWidthStart);
-                            this.offsetEnd = leftOffset.minus(halfWidthEnd);
-                        }
-                        else if (finder.hasActiveChild("RightOffset"))
-                        {
-                            Length rightOffset = getLength(finder.get());
-                            this.offsetStart = rightOffset.plus(halfWidthStart);
-                            this.offsetEnd = rightOffset.plus(halfWidthEnd);
-                        }
-                        else
-                        {
-                            if (finder.hasActiveChild("CenterOffsetStart"))
-                            {
-                                this.offsetStart = getLength(finder.get());
-                            }
-                            else if (finder.hasActiveChild("LeftOffsetStart"))
-                            {
-                                this.offsetStart = getLength(finder.get()).minus(halfWidthStart);
-                            }
-                            else if (finder.hasActiveChild("RightOffsetStart"))
-                            {
-                                this.offsetStart = getLength(finder.get()).plus(halfWidthStart);
-                            }
-                            else
-                            {
-                                this.offsetStart = null;
-                            }
-
-                            if (finder.hasActiveChild("CenterOffsetEnd"))
-                            {
-                                this.offsetEnd = getLength(finder.get());
-                            }
-                            else if (finder.hasActiveChild("LeftOffsetEnd"))
-                            {
-                                this.offsetEnd = getLength(finder.get()).minus(halfWidthEnd);
-                            }
-                            else if (finder.hasActiveChild("RightOffsetEnd"))
-                            {
-                                this.offsetEnd = getLength(finder.get()).plus(halfWidthEnd);
-                            }
-                            else
-                            {
-                                this.offsetEnd = null;
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    // node is being copied, or some other intermediate state that is incomplete
-                    this.index++;
-                    return hasNext();
-                }
-
-                return true;
-            }
-
-            @Override
-            public OffsetElement next()
-            {
-                Throw.when(!hasNext(), IllegalStateException.class, "Iterator does not have a next element.");
-                XsdTreeNode node = children.get(this.index++);
-                return new OffsetElement(this.widthStart, this.widthEnd, this.offsetStart, this.offsetEnd, node);
-            }
-        };
+        List<XsdTreeNode> children =
+                getNode().getParent() != null && getNode().getChildCount() > 0 ? getNode().getChildren() : new ArrayList<>();
+        Iterator<OffsetElement> iterator = new OffsetElementIterator(children);
         if (iterator.hasNext())
         {
             RoadLayoutOffsets.calculateOffsets(iterator, cseList, indices);
@@ -319,6 +155,188 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
             cseData.put((XsdTreeNode) entry.getKey(), cseList.get(entry.getValue()));
         }
         return cseData;
+    }
+
+    /**
+     * Obtain a {@code Length} from the value of the given node. This method will return {@code null} for invalid values.
+     * @param valueNode node with value that is a length.
+     * @return value of the given node.
+     */
+    private Length getLength(final XsdTreeNode valueNode)
+    {
+        try
+        {
+            return valueNode.isActive() ? Adapters.get(Length.class).unmarshal(valueNode.getValueOrDefault()).get(getEval())
+                    : null;
+        }
+        catch (RuntimeException exception)
+        {
+            // probably an invalid length value specified
+            return null;
+        }
+    }
+
+    /**
+     * Iterator over offset elements.
+     */
+    private final class OffsetElementIterator implements Iterator<OffsetElement>
+    {
+        /** Children. */
+        private final List<XsdTreeNode> children;
+
+        /** Index. */
+        private int index = 0;
+
+        /** Cached start width. */
+        private Length widthStart;
+
+        /** Cached end width. */
+        private Length widthEnd;
+
+        /** Cached start offset. */
+        private Length offsetStart;
+
+        /** Cached end offset. */
+        private Length offsetEnd;
+
+        /**
+         * Constructor.
+         * @param children children
+         */
+        private OffsetElementIterator(final List<XsdTreeNode> children)
+        {
+            this.children = children;
+        }
+
+        @Override
+        public boolean hasNext()
+        {
+            if (this.index >= this.children.size())
+            {
+                return false;
+            }
+            while (!this.children.get(this.index).isValid() || !this.children.get(this.index).isActive()
+                    || this.children.get(this.index).getNodeName().equals("SpeedLimit"))
+            {
+                this.index++;
+                if (this.index >= this.children.size())
+                {
+                    return false;
+                }
+            }
+
+            // the following performs a further check whether the next element is ready
+            try
+            {
+                XsdTreeNode node = this.children.get(this.index);
+                ChildNodeFinder finder = new ChildNodeFinder(this.children.get(this.index));
+                if (node.getNodeName().equals("Stripe"))
+                {
+                    this.widthStart = Length.ZERO;
+                    this.widthEnd = Length.ZERO;
+                    if (finder.hasActiveChild("CenterOffset"))
+                    {
+                        this.offsetStart = getLength(finder.get());
+                        this.offsetEnd = this.offsetStart;
+                    }
+                    else if (finder.hasActiveChild("CenterOffsetStart"))
+                    {
+                        this.offsetStart = getLength(finder.get());
+                        this.offsetEnd = finder.hasActiveChild("CenterOffsetEnd") ? getLength(finder.get()) : null;
+                    }
+                    else
+                    {
+                        this.offsetStart = null;
+                        this.offsetEnd = null;
+                    }
+                }
+                else
+                {
+                    if (finder.hasActiveChild("Width"))
+                    {
+                        this.widthStart = getLength(finder.get());
+                        this.widthEnd = this.widthStart;
+                    }
+                    else
+                    {
+                        this.widthStart = finder.hasActiveChild("WidthStart") ? getLength(finder.get()) : null;
+                        this.widthEnd = finder.hasActiveChild("WidthEnd") ? getLength(finder.get()) : null;
+                    }
+                    Length halfWidthStart = this.widthStart.times(0.5);
+                    Length halfWidthEnd = this.widthEnd.times(0.5);
+
+                    if (finder.hasActiveChild("CenterOffset"))
+                    {
+                        this.offsetStart = getLength(finder.get());
+                        this.offsetEnd = this.offsetStart;
+                    }
+                    else if (finder.hasActiveChild("LeftOffset"))
+                    {
+                        Length leftOffset = getLength(finder.get());
+                        this.offsetStart = leftOffset.minus(halfWidthStart);
+                        this.offsetEnd = leftOffset.minus(halfWidthEnd);
+                    }
+                    else if (finder.hasActiveChild("RightOffset"))
+                    {
+                        Length rightOffset = getLength(finder.get());
+                        this.offsetStart = rightOffset.plus(halfWidthStart);
+                        this.offsetEnd = rightOffset.plus(halfWidthEnd);
+                    }
+                    else
+                    {
+                        if (finder.hasActiveChild("CenterOffsetStart"))
+                        {
+                            this.offsetStart = getLength(finder.get());
+                        }
+                        else if (finder.hasActiveChild("LeftOffsetStart"))
+                        {
+                            this.offsetStart = getLength(finder.get()).minus(halfWidthStart);
+                        }
+                        else if (finder.hasActiveChild("RightOffsetStart"))
+                        {
+                            this.offsetStart = getLength(finder.get()).plus(halfWidthStart);
+                        }
+                        else
+                        {
+                            this.offsetStart = null;
+                        }
+
+                        if (finder.hasActiveChild("CenterOffsetEnd"))
+                        {
+                            this.offsetEnd = getLength(finder.get());
+                        }
+                        else if (finder.hasActiveChild("LeftOffsetEnd"))
+                        {
+                            this.offsetEnd = getLength(finder.get()).minus(halfWidthEnd);
+                        }
+                        else if (finder.hasActiveChild("RightOffsetEnd"))
+                        {
+                            this.offsetEnd = getLength(finder.get()).plus(halfWidthEnd);
+                        }
+                        else
+                        {
+                            this.offsetEnd = null;
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                // node is being copied, or some other intermediate state that is incomplete
+                this.index++;
+                return hasNext();
+            }
+
+            return true;
+        }
+
+        @Override
+        public OffsetElement next()
+        {
+            Throw.when(!hasNext(), IllegalStateException.class, "Iterator does not have a next element.");
+            XsdTreeNode node = this.children.get(this.index++);
+            return new OffsetElement(this.widthStart, this.widthEnd, this.offsetStart, this.offsetEnd, node);
+        }
     }
 
 }
