@@ -17,6 +17,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
 import org.opentrafficsim.editor.decoration.validation.RoadLayoutElementValidator.LayoutCoupling;
 import org.opentrafficsim.editor.decoration.validation.RoadLayoutElementValidator.RoadLayoutElementAttribute;
+import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Checks that attribute TrafficLightId can be found on link under attribute Link (with keyref) having the same lane under
@@ -135,7 +136,7 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
                 removeCoupling(node);
                 return Optional.of("Unable to find traffic light due to invalid Link value.");
             }
-            String lane = node.getAttributeValueOrDefault("Lane");
+            String lane = lane(node);
             if (lane == null)
             {
                 removeCoupling(node);
@@ -143,8 +144,7 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
             }
             for (XsdTreeNode child : linkNode.get().getChildren())
             {
-                if (child.getNodeName().equals("TrafficLight") && child.isActive()
-                        && lane.equals(child.getAttributeValueOrDefault("Lane")))
+                if (child.getNodeName().equals("TrafficLight") && child.isActive() && lane.equals(lane(child)))
                 {
                     if (trafficLightId.equals(child.getId()))
                     {
@@ -168,14 +168,13 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
         Optional<XsdTreeNode> linkNode = node.getCoupledNodeAttribute("Link");
         if (linkNode.isPresent())
         {
-            String lane = node.getAttributeValueOrDefault("Lane");
+            String lane = lane(node);
             if (lane != null)
             {
                 List<String> options = new ArrayList<>();
                 for (XsdTreeNode child : linkNode.get().getChildren())
                 {
-                    if (child.getNodeName().equals("TrafficLight") && child.isActive()
-                            && lane.equals(child.getAttributeValueOrDefault("Lane")))
+                    if (child.getNodeName().equals("TrafficLight") && child.isActive() && lane.equals(lane(child)))
                     {
                         options.add(child.getId());
                     }
@@ -184,6 +183,16 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Returns the interpreted Lane value of a node.
+     * @param node node to get the Lane value from
+     * @return interpreted Lane value, or {@code null} if the value is missing or invalid
+     */
+    private static String lane(final XsdTreeNode node)
+    {
+        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Lane"), String.class);
     }
 
     @Override

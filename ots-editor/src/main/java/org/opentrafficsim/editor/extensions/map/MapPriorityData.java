@@ -5,6 +5,8 @@ import org.djutils.draw.line.Polygon2d;
 import org.djutils.draw.point.DirectedPoint2d;
 import org.opentrafficsim.animation.road.PriorityAnimation.PriorityData;
 import org.opentrafficsim.base.geometry.OtsShape;
+import org.opentrafficsim.editor.extensions.Adapters;
+import org.opentrafficsim.road.network.CrossSectionLink.Priority;
 
 /**
  * Priority data for in the editor.
@@ -72,37 +74,48 @@ public class MapPriorityData implements PriorityData
     @Override
     public boolean isAllStop()
     {
-        return "ALL_STOP".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.ALL_STOP);
     }
 
     @Override
     public boolean isBusStop()
     {
-        return "BUS_STOP".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.BUS_STOP);
     }
 
     @Override
     public boolean isNone()
     {
-        return "NONE".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.NONE);
     }
 
     @Override
     public boolean isPriority()
     {
-        return "PRIORITY".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.PRIORITY);
     }
 
     @Override
     public boolean isStop()
     {
-        return "STOP".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.STOP);
     }
 
     @Override
     public boolean isYield()
     {
-        return "YIELD".equals(this.linkData.getNode().getAttributeValueOrDefault("Priority"));
+        return is(Priority.YIELD);
+    }
+
+    /**
+     * Returns whether the link priority equals the given priority.
+     * @param priority priority to compare to
+     * @return whether the link priority equals the given priority
+     */
+    private boolean is(final Priority priority)
+    {
+        return priority.equals(Adapters.parseOrNull(this.linkData.getEval().get(),
+                this.linkData.getNode().getAttributeValueOrDefault("Priority"), Priority.class));
     }
 
     @Override

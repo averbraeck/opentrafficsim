@@ -714,14 +714,14 @@ public class MapInputListener extends InputListener implements EventListener
             {
                 XsdTreeNode centroid = element.getCoupledNodeAttribute("Centroid").orElse(null);
                 XsdTreeNode node = element.getCoupledNodeAttribute("Node").orElse(null);
-                String outbound = element.getAttributeValueOrDefault("Outbound");
-                if (centroid == null || node == null
-                        || !"true".equalsIgnoreCase(outbound) && !"false".equalsIgnoreCase(outbound))
+                Boolean outbound = Adapters.parseOrNull(this.editor.getEval().get(),
+                        element.getAttributeValueOrDefault("Outbound"), Boolean.class);
+                if (centroid == null || node == null || outbound == null)
                 {
                     continue;
                 }
-                from = "true".equalsIgnoreCase(outbound) ? centroid : node;
-                to = "true".equalsIgnoreCase(outbound) ? node : centroid;
+                from = outbound ? centroid : node;
+                to = outbound ? node : centroid;
             }
             else
             {

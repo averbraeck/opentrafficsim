@@ -3,6 +3,7 @@ package org.opentrafficsim.editor.decoration;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Sets the Id of a connector when it is not defined yet, and Node, Centroid and Outbound are defined. An Id following
@@ -29,15 +30,16 @@ public class AutomaticConnectorId extends AutomaticLinkId
     @Override
     public void notifyAttributeChanged(final XsdTreeNode node, final String attribute)
     {
-        String nodeId = node.getAttributeValueOrDefault("Node");
-        String centroidId = node.getAttributeValueOrDefault("Centroid");
-        String outboundValue = node.getAttributeValueOrDefault("Outbound");
-        if (nodeId == null || centroidId == null
-                || !("true".equalsIgnoreCase(outboundValue) || "false".equalsIgnoreCase(outboundValue)))
+        String nodeId = Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Node"), String.class);
+        String centroidId =
+                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Centroid"), String.class);
+        Boolean outboundValue =
+                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Outbound"), Boolean.class);
+        if (nodeId == null || centroidId == null || outboundValue == null)
         {
             return;
         }
-        boolean outbound = "true".equalsIgnoreCase(outboundValue);
+        boolean outbound = outboundValue;
         String start = outbound ? debrace(centroidId) : debrace(nodeId);
         String end = outbound ? debrace(nodeId) : debrace(centroidId);
         String targetId = start + "-" + end;

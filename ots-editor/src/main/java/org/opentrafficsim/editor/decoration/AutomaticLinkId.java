@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
+import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Sets the Id of a link when it is not defined yet and both NodeStart and NodeEnd are defined. An Id that follows the
@@ -42,8 +43,10 @@ public class AutomaticLinkId extends AbstractNodeDecoratorAttribute
     @Override
     public void notifyAttributeChanged(final XsdTreeNode node, final String attribute)
     {
-        String nodeStart = node.getAttributeValueOrDefault("NodeStart");
-        String nodeEnd = node.getAttributeValueOrDefault("NodeEnd");
+        String nodeStart =
+                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("NodeStart"), String.class);
+        String nodeEnd =
+                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("NodeEnd"), String.class);
         if (nodeStart == null || nodeEnd == null)
         {
             return;

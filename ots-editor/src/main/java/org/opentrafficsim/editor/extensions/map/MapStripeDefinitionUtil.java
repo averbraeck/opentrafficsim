@@ -137,9 +137,10 @@ final class MapStripeDefinitionUtil
     /**
      * Resolves the node that contains the stripe data for a stripe in a road layout.
      * @param stripeNode node Stripe in a road layout.
+     * @param eval expression evaluator.
      * @return node with stripe data, {@code null} if the reference could not be resolved.
      */
-    static XsdTreeNode resolveStripeNode(final XsdTreeNode stripeNode)
+    static XsdTreeNode resolveStripeNode(final XsdTreeNode stripeNode, final Eval eval)
     {
         if (stripeNode == null)
         {
@@ -153,8 +154,8 @@ final class MapStripeDefinitionUtil
             {
                 return coupled;
             }
-            return XsdTreeNodeUtil.findNodeById(stripeNode.getRoot(), "StripeType",
-                    stripeNode.getAttributeValueOrDefault("StripeType"));
+            String stripeTypeId = Adapters.parseOrNull(eval, stripeNode.getAttributeValueOrDefault("StripeType"), String.class);
+            return XsdTreeNodeUtil.findNodeById(stripeNode.getRoot(), "StripeType", stripeTypeId);
         }
         XsdTreeNode defined = XsdTreeNodeUtil.findActiveChild(stripeNode, "DefinedStripe");
         if (defined != null)

@@ -13,6 +13,7 @@ import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
+import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Validates that the Parent attribute of a node does not refer to self, either directly or indirectly.
@@ -103,7 +104,7 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
     @Override
     public Optional<String> validateDelegate(final XsdTreeNode node)
     {
-        String value = node.getAttributeValueOrDefault(this.parentAttribute);
+        String value = parentValue(node);
         if (value == null || value.isEmpty() || !node.isActive())
         {
             return Optional.empty();
@@ -124,7 +125,7 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
     {
         for (XsdTreeNode nodeInContext : context)
         {
-            if (nodeInContext.isActive() && parentId.equals(nodeInContext.getAttributeValueOrDefault(this.idAttribute)))
+            if (nodeInContext.isActive() && parentId.equals(idValue(nodeInContext)))
             {
                 int index = nodeList.indexOf(nodeInContext);
                 if (index == 0)
@@ -143,7 +144,7 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
                 {
                     return null; // A > B > C > C > C ... report at C, not at A
                 }
-                String value = nodeInContext.getAttributeValueOrDefault(this.parentAttribute);
+                String value = parentValue(nodeInContext);
                 if (value == null || value.isEmpty())
                 {
                     return null;
@@ -153,6 +154,33 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the interpreted value of the attribute that refers to the parent.
+     * @param node node to get the parent value from.
+     * @return interpreted parent value, or {@code null} if the value is missing or invalid.
+     */
+    private String parentValue(final XsdTreeNode node)
+    {
+        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault(this.parentAttribute),
+                String.class);
+    }
+
+    /**
+     * Returns the interpreted value of the attribute that identifies the parent.
+     * @param node node to get the parent id value from.
+     * @return interpreted parent id value, or {@code null} if the value is missing or invalid.
+     */
+    private String idValue(final XsdTreeNode node)
+    {
+        if ("Id".equals(this.idAttribute))
+        {
+            // Id is not expression-capable
+            return node.getAttributeValueOrDefault(this.idAttribute);
+        }
+        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault(this.idAttribute),
+                String.class);
     }
 
     @Override

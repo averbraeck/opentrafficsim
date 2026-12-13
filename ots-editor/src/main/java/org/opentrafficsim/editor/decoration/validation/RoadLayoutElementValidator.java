@@ -22,6 +22,7 @@ import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.SubtreeListener;
 import org.opentrafficsim.editor.listeners.NodeBinding;
 import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
@@ -591,6 +592,11 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
     public Optional<String> validateDelegate(final XsdTreeNode node)
     {
         String value = node.getAttributeValueOrDefault(this.elementAttribute.attributeName);
+        if (value != null && !"Id".equals(this.elementAttribute.attributeName))
+        {
+            // Lane and Stripe are expression-capable, Id is not
+            value = Adapters.parseOrNull(this.eval.get(), value, String.class);
+        }
         if (value == null || value.isEmpty())
         {
             removeCoupling(node);

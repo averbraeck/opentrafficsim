@@ -17,6 +17,7 @@ import org.opentrafficsim.editor.XsdOption;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
+import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Allows a defined road layout selected at a link, to be copied in to a customizable road layout at the link. The copy is made
@@ -92,11 +93,21 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
             }
             if (child.getNodeName().equals("LaneOverride"))
             {
-                laneOverrides.put(child.getAttributeValueOrDefault("Lane"), child);
+                String lane = Adapters.parseOrNull(this.editor.getEval().get(), child.getAttributeValueOrDefault("Lane"),
+                        String.class);
+                if (lane != null)
+                {
+                    laneOverrides.put(lane, child);
+                }
             }
             else if (child.getNodeName().equals("StripeOverride"))
             {
-                stripeOverrides.put(child.getAttributeValueOrDefault("Stripe"), child);
+                String stripe = Adapters.parseOrNull(this.editor.getEval().get(), child.getAttributeValueOrDefault("Stripe"),
+                        String.class);
+                if (stripe != null)
+                {
+                    stripeOverrides.put(stripe, child);
+                }
             }
         }
         List<XsdTreeNode> formerChildren = custom.getChildren();
@@ -242,8 +253,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
      * @param templates nodes that may be used as structure templates.
      * @return newly created node, {@code null} if the parent has no structure for the requested name.
      */
-    private static XsdTreeNode createNodeLike(final XsdTreeNode parent, final String name,
-            final List<XsdTreeNode> templates)
+    private static XsdTreeNode createNodeLike(final XsdTreeNode parent, final String name, final List<XsdTreeNode> templates)
     {
         for (XsdTreeNode template : templates)
         {
@@ -299,8 +309,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
      * @param target target node.
      * @param usedChildren target children already used by an earlier source child, modified.
      */
-    private static void copyChildren(final XsdTreeNode source, final XsdTreeNode target,
-            final List<XsdTreeNode> usedChildren)
+    private static void copyChildren(final XsdTreeNode source, final XsdTreeNode target, final List<XsdTreeNode> usedChildren)
     {
         for (XsdTreeNode sourceChild : source.getChildren())
         {
@@ -448,8 +457,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
      * @param options collected options, modified.
      * @param seen nodes already inspected, modified.
      */
-    private static void collectOptions(final XsdTreeNode node, final List<XsdOption> options,
-            final Set<XsdTreeNode> seen)
+    private static void collectOptions(final XsdTreeNode node, final List<XsdOption> options, final Set<XsdTreeNode> seen)
     {
         if (!node.isActive())
         {
@@ -488,8 +496,8 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
      * @param activated nodes that were activated during collection, modified.
      * @param seen nodes already inspected, modified.
      */
-    private static void collectNames(final XsdTreeNode node, final Set<String> names,
-            final List<XsdTreeNode> activated, final Set<XsdTreeNode> seen)
+    private static void collectNames(final XsdTreeNode node, final Set<String> names, final List<XsdTreeNode> activated,
+            final Set<XsdTreeNode> seen)
     {
         if (!seen.add(node))
         {

@@ -3,7 +3,6 @@ package org.opentrafficsim.editor.extensions.map.edit;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -17,7 +16,6 @@ import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import javax.swing.JSeparator;
 
 import org.djunits.value.vdouble.scalar.Direction;
 import org.djunits.value.vdouble.scalar.Length;
@@ -123,9 +121,8 @@ final class MapContextActions
             if (data instanceof MapLinkData mapLinkData && !mapLinkData.isConnector())
             {
                 String current = data.getNode().getAttributeValueOrDefault("Priority");
-                Priority priority = current == null ? Priority.NONE
-                        : Arrays.stream(Priority.values()).noneMatch(e -> e.name().equals(current)) ? null
-                                : Priority.valueOf(current);
+                Priority priority =
+                        current == null ? Priority.NONE : Adapters.parseOrNull(data.getEval().get(), current, Priority.class);
                 priorities.add(priority);
             }
             else
@@ -213,9 +210,9 @@ final class MapContextActions
 
             addLinkShapeContextMenu(menu, data, editorMap, clickPoint);
             String current = data.getNode().getAttributeValueOrDefault("Priority");
-            Set<Priority> currentPriority = current == null ? Set.of(Priority.NONE)
-                    : Arrays.stream(Priority.values()).noneMatch(e -> e.name().equals(current)) ? Collections.emptySet()
-                            : Set.of(Priority.valueOf(current));
+            Priority currentValue =
+                    current == null ? Priority.NONE : Adapters.parseOrNull(data.getEval().get(), current, Priority.class);
+            Set<Priority> currentPriority = currentValue == null ? Collections.emptySet() : Set.of(currentValue);
 
             addPriorityContextMenu(menu, List.of(data), currentPriority);
 
@@ -709,8 +706,9 @@ final class MapContextActions
     private static void flipBezierWeighted(final MapLinkData data)
     {
         data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), "Weighted");
-        data.getShapeNode().setAttributeValue("Weighted", Adapters.toValue(Boolean.class,
-                new BooleanType(!data.getShapeNode().getAttributeValueOrDefault("Weighted").equalsIgnoreCase("true"))));
+        boolean weighted = Boolean.TRUE.equals(Adapters.parseOrNull(data.getEval().get(),
+                data.getShapeNode().getAttributeValueOrDefault("Weighted"), Boolean.class));
+        data.getShapeNode().setAttributeValue("Weighted", Adapters.toValue(Boolean.class, new BooleanType(!weighted)));
     }
 
     /**
@@ -719,7 +717,8 @@ final class MapContextActions
      */
     private static void minimizeBezierCurvature(final MapLinkData data)
     {
-        boolean weighted = data.getShapeNode().getAttributeValueOrDefault("Weighted").equalsIgnoreCase("true");
+        boolean weighted = Boolean.TRUE.equals(Adapters.parseOrNull(data.getEval().get(),
+                data.getShapeNode().getAttributeValueOrDefault("Weighted"), Boolean.class));
         Ray2d fromPoint = new Ray2d(data.getStartPoint(), data.getStartDirection().si);
         Ray2d toPoint = new Ray2d(data.getEndPoint(), data.getEndDirection().si);
         if (data.getStartOffset() != null)

@@ -805,7 +805,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                         {
                             if (override.getNodeName().equals("StripeOverride") && override.isActive())
                             {
-                                stripeOverrides.put(override.getAttributeValueOrDefault("Stripe"), override);
+                                executeForNonNullAttribute((v) -> stripeOverrides.put(v, override), override, "Stripe",
+                                        Adapters.get(String.class));
                             }
                         }
                     }
@@ -904,7 +905,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             {
                 overrideDataNode = XsdTreeNodeUtil.findActiveChild(overrideNode, "Custom");
             }
-            stripeDataNode = MapStripeDefinitionUtil.resolveStripeNode(node);
+            stripeDataNode = MapStripeDefinitionUtil.resolveStripeNode(node, getEval().get());
             if (stripeDataNode == null)
             {
                 return null;

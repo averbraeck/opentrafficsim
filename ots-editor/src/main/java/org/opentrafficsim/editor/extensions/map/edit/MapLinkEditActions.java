@@ -87,8 +87,10 @@ final class MapLinkEditActions
         }
 
         XsdTreeNode linkNode = linkData.getNode();
-        String startId = linkNode.getAttributeValueOrDefault("NodeStart");
-        String endId = linkNode.getAttributeValueOrDefault("NodeEnd");
+        String startId =
+                Adapters.parseOrNull(linkData.getEval().get(), linkNode.getAttributeValueOrDefault("NodeStart"), String.class);
+        String endId =
+                Adapters.parseOrNull(linkData.getEval().get(), linkNode.getAttributeValueOrDefault("NodeEnd"), String.class);
         if (startId == null || endId == null)
         {
             return null;
@@ -100,8 +102,7 @@ final class MapLinkEditActions
         {
             return null;
         }
-        String directionValue =
-                Adapters.toValue(Direction.class, new DirectionType(Direction.ofSI(split.dirZ)));
+        String directionValue = Adapters.toValue(Direction.class, new DirectionType(Direction.ofSI(split.dirZ)));
         addedNode.setAttributeValue("Direction", directionValue);
 
         List<XsdTreeNode> latterCoordinateNodes = new ArrayList<>();
@@ -324,8 +325,10 @@ final class MapLinkEditActions
         }
 
         String nodeId = node.getId();
-        String upstreamNodeId = upstream.getAttributeValueOrDefault("NodeStart");
-        String downstreamNodeId = downstream.getAttributeValueOrDefault("NodeEnd");
+        String upstreamNodeId =
+                Adapters.parseOrNull(editor.getEval().get(), upstream.getAttributeValueOrDefault("NodeStart"), String.class);
+        String downstreamNodeId =
+                Adapters.parseOrNull(editor.getEval().get(), downstream.getAttributeValueOrDefault("NodeEnd"), String.class);
         if (upstreamNodeId == null || downstreamNodeId == null)
         {
             return Optional.of(false);
