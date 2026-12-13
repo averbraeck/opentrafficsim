@@ -213,8 +213,8 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
         {
             this.id = getNode().getId() == null ? "" : getNode().getId();
         }
-        executeForAttribute((v) -> this.lane = v, getNode(), "Lane", Adapters.get(String.class));
-        executeForAttribute((v) -> this.position = v, getNode(), "Position", Adapters.get(LengthBeginEnd.class));
+        Adapters.executeForAttribute((v) -> this.lane = v, getNode(), "Lane", String.class, this::setInvalid);
+        Adapters.executeForAttribute((v) -> this.position = v, getNode(), "Position", LengthBeginEnd.class, this::setInvalid);
         setLocation();
         getMap().update();
     }
@@ -236,12 +236,13 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             }
             else if ("Lane".equals(attribute))
             {
-                executeForAttribute((v) -> this.lane = v, getNode(), "Lane", Adapters.get(String.class));
+                Adapters.executeForAttribute((v) -> this.lane = v, getNode(), "Lane", String.class, this::setInvalid);
                 setLocation();
             }
             else if ("Position".equals(attribute))
             {
-                executeForAttribute((v) -> this.position = v, getNode(), "Position", Adapters.get(LengthBeginEnd.class));
+                Adapters.executeForAttribute((v) -> this.position = v, getNode(), "Position", LengthBeginEnd.class,
+                        this::setInvalid);
                 setLocation();
             }
         }

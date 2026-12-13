@@ -5,7 +5,6 @@ import org.djunits.value.vdouble.scalar.Length;
 import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
-import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Listener for flattener nodes, either under the network or at a link (shape). This class can also calculate a flattener
@@ -70,7 +69,7 @@ public class FlattenerListener extends DataListener<CurveFlattener>
      */
     private double getDeviation(final XsdTreeNode node)
     {
-        double deviation = Adapters.get(Length.class).unmarshal(node.getValueOrDefault()).get(getEval()).si;
+        double deviation = node.evaluateValue(Length.class).si;
         return deviation < 0.001 ? 0.001 : deviation;
     }
 
@@ -81,7 +80,7 @@ public class FlattenerListener extends DataListener<CurveFlattener>
      */
     private double getAngle(final XsdTreeNode node)
     {
-        double deviation = Adapters.get(Angle.class).unmarshal(node.getValueOrDefault()).get(getEval()).si;
+        double deviation = node.evaluateValue(Angle.class).si;
         return deviation < 0.001 ? 0.001 : deviation;
     }
 

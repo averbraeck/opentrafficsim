@@ -46,6 +46,7 @@ import org.opentrafficsim.editor.decoration.validation.KeyValidator;
 import org.opentrafficsim.editor.decoration.validation.KeyrefValidator;
 import org.opentrafficsim.editor.decoration.validation.ValueValidator;
 import org.opentrafficsim.editor.decoration.validation.ValueValidator.Whitespace;
+import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.road.network.factory.xml.AdapterRegistry;
 import org.opentrafficsim.swing.gui.OtsSimulationPanel;
 import org.opentrafficsim.xml.bindings.ExpressionAdapter;
@@ -1237,6 +1238,19 @@ public class XsdTreeNode extends LocalEventProducer
     }
 
     /**
+     * Returns the evaluated value of an attribute. Expressions are evaluated, and the resulting value is unmarshaled to the
+     * given type.
+     * @param <T> type of the value after evaluation.
+     * @param attribute name of the attribute.
+     * @param clazz class to interpret and evaluate the value as.
+     * @return evaluated attribute value, or {@code null} if the value is missing or invalid.
+     */
+    public <T> T evaluateAttribute(final String attribute, final Class<T> clazz)
+    {
+        return Adapters.parseOrNull(getRoot().getEval(), getAttributeValueOrDefault(getAttributeIndexByName(attribute)), clazz);
+    }
+
+    /**
      * Returns the index of the named attribute.
      * @param attribute attribute name.
      * @return index of the named attribute.
@@ -1515,6 +1529,18 @@ public class XsdTreeNode extends LocalEventProducer
     public String getValueOrDefault()
     {
         return getValue() != null ? getValue() : getDefaultValue().orElse(null);
+    }
+
+    /**
+     * Returns the evaluated value of this node. Expressions are evaluated, and the resulting value is unmarshaled to the given
+     * type.
+     * @param <T> type of the value after evaluation.
+     * @param clazz class to interpret and evaluate the value as.
+     * @return evaluated value, or {@code null} if the value is missing or invalid.
+     */
+    public <T> T evaluateValue(final Class<T> clazz)
+    {
+        return Adapters.parseOrNull(getRoot().getEval(), getValueOrDefault(), clazz);
     }
 
     /**

@@ -80,8 +80,8 @@ final class MapStripeDefinitionUtil
                         List<Double> gapsAndDashes = new ArrayList<>();
                         for (XsdTreeNode gapDash : elementNode.getChildren())
                         {
-                            Double gap = getLengthValue(gapDash.getChild(0), lengthAdapter, eval, onInvalid);
-                            Double dash = getLengthValue(gapDash.getChild(1), lengthAdapter, eval, onInvalid);
+                            Double gap = getLengthValue(gapDash.getChild(0), eval, onInvalid);
+                            Double dash = getLengthValue(gapDash.getChild(1), eval, onInvalid);
                             if (gap != null)
                             {
                                 gapsAndDashes.add(gap);
@@ -110,37 +110,26 @@ final class MapStripeDefinitionUtil
     /**
      * Returns the length value of a node, or {@code null} if the node has no valid value.
      * @param node node with the value
-     * @param adapter length expression adapter
      * @param eval expression evaluator
      * @param onInvalid execution for an invalid value
      * @return length in SI units, or {@code null} if the node has no valid value
      */
-    private static Double getLengthValue(final XsdTreeNode node,
-            final ExpressionAdapter<Length, ExpressionType<Length>> adapter, final Eval eval, final Runnable onInvalid)
+    private static Double getLengthValue(final XsdTreeNode node, final Eval eval, final Runnable onInvalid)
     {
         if (node == null)
         {
             return null;
         }
-        try
-        {
-            String value = node.getValueOrDefault();
-            return value == null ? null : adapter.unmarshal(value).get(eval).si;
-        }
-        catch (IllegalArgumentException exception)
-        {
-            onInvalid.run();
-            return null;
-        }
+        Length value = Adapters.parseOrNull(eval, node.getValueOrDefault(), Length.class, onInvalid);
+        return value == null ? null : value.si;
     }
 
     /**
      * Resolves the node that contains the stripe data for a stripe in a road layout.
      * @param stripeNode node Stripe in a road layout.
-     * @param eval expression evaluator.
      * @return node with stripe data, {@code null} if the reference could not be resolved.
      */
-    static XsdTreeNode resolveStripeNode(final XsdTreeNode stripeNode, final Eval eval)
+    static XsdTreeNode resolveStripeNode(final XsdTreeNode stripeNode)
     {
         if (stripeNode == null)
         {
@@ -154,7 +143,7 @@ final class MapStripeDefinitionUtil
             {
                 return coupled;
             }
-            String stripeTypeId = Adapters.parseOrNull(eval, stripeNode.getAttributeValueOrDefault("StripeType"), String.class);
+            String stripeTypeId = stripeNode.evaluateAttribute("StripeType", String.class);
             return XsdTreeNodeUtil.findNodeById(stripeNode.getRoot(), "StripeType", stripeTypeId);
         }
         XsdTreeNode defined = XsdTreeNodeUtil.findActiveChild(stripeNode, "DefinedStripe");

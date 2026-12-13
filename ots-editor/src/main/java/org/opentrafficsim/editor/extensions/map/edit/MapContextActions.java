@@ -122,7 +122,7 @@ final class MapContextActions
             {
                 String current = data.getNode().getAttributeValueOrDefault("Priority");
                 Priority priority =
-                        current == null ? Priority.NONE : Adapters.parseOrNull(data.getEval().get(), current, Priority.class);
+                        current == null ? Priority.NONE : data.getNode().evaluateAttribute("Priority", Priority.class);
                 priorities.add(priority);
             }
             else
@@ -211,7 +211,7 @@ final class MapContextActions
             addLinkShapeContextMenu(menu, data, editorMap, clickPoint);
             String current = data.getNode().getAttributeValueOrDefault("Priority");
             Priority currentValue =
-                    current == null ? Priority.NONE : Adapters.parseOrNull(data.getEval().get(), current, Priority.class);
+                    current == null ? Priority.NONE : data.getNode().evaluateAttribute("Priority", Priority.class);
             Set<Priority> currentPriority = currentValue == null ? Collections.emptySet() : Set.of(currentValue);
 
             addPriorityContextMenu(menu, List.of(data), currentPriority);
@@ -706,8 +706,7 @@ final class MapContextActions
     private static void flipBezierWeighted(final MapLinkData data)
     {
         data.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, data.getShapeNode(), "Weighted");
-        boolean weighted = Boolean.TRUE.equals(Adapters.parseOrNull(data.getEval().get(),
-                data.getShapeNode().getAttributeValueOrDefault("Weighted"), Boolean.class));
+        boolean weighted = Boolean.TRUE.equals(data.getShapeNode().evaluateAttribute("Weighted", Boolean.class));
         data.getShapeNode().setAttributeValue("Weighted", Adapters.toValue(Boolean.class, new BooleanType(!weighted)));
     }
 
@@ -717,8 +716,7 @@ final class MapContextActions
      */
     private static void minimizeBezierCurvature(final MapLinkData data)
     {
-        boolean weighted = Boolean.TRUE.equals(Adapters.parseOrNull(data.getEval().get(),
-                data.getShapeNode().getAttributeValueOrDefault("Weighted"), Boolean.class));
+        boolean weighted = Boolean.TRUE.equals(data.getShapeNode().evaluateAttribute("Weighted", Boolean.class));
         Ray2d fromPoint = new Ray2d(data.getStartPoint(), data.getStartDirection().si);
         Ray2d toPoint = new Ray2d(data.getEndPoint(), data.getEndDirection().si);
         if (data.getStartOffset() != null)

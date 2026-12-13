@@ -17,7 +17,6 @@ import org.opentrafficsim.editor.XsdOption;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
-import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Allows a defined road layout selected at a link, to be copied in to a customizable road layout at the link. The copy is made
@@ -93,8 +92,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
             }
             if (child.getNodeName().equals("LaneOverride"))
             {
-                String lane = Adapters.parseOrNull(this.editor.getEval().get(), child.getAttributeValueOrDefault("Lane"),
-                        String.class);
+                String lane = child.evaluateAttribute("Lane", String.class);
                 if (lane != null)
                 {
                     laneOverrides.put(lane, child);
@@ -102,8 +100,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
             }
             else if (child.getNodeName().equals("StripeOverride"))
             {
-                String stripe = Adapters.parseOrNull(this.editor.getEval().get(), child.getAttributeValueOrDefault("Stripe"),
-                        String.class);
+                String stripe = child.evaluateAttribute("Stripe", String.class);
                 if (stripe != null)
                 {
                     stripeOverrides.put(stripe, child);

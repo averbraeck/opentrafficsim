@@ -17,7 +17,6 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
 import org.opentrafficsim.editor.decoration.validation.RoadLayoutElementValidator.LayoutCoupling;
 import org.opentrafficsim.editor.decoration.validation.RoadLayoutElementValidator.RoadLayoutElementAttribute;
-import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Checks that attribute TrafficLightId can be found on link under attribute Link (with keyref) having the same lane under
@@ -192,7 +191,7 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
      */
     private static String lane(final XsdTreeNode node)
     {
-        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Lane"), String.class);
+        return node.evaluateAttribute("Lane", String.class);
     }
 
     @Override

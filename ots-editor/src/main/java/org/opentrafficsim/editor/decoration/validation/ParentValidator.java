@@ -13,7 +13,6 @@ import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorRemove;
-import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
  * Validates that the Parent attribute of a node does not refer to self, either directly or indirectly.
@@ -163,8 +162,7 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
      */
     private String parentValue(final XsdTreeNode node)
     {
-        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault(this.parentAttribute),
-                String.class);
+        return node.evaluateAttribute(this.parentAttribute, String.class);
     }
 
     /**
@@ -179,8 +177,7 @@ public class ParentValidator extends AbstractNodeDecoratorRemove implements Valu
             // Id is not expression-capable
             return node.getAttributeValueOrDefault(this.idAttribute);
         }
-        return Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault(this.idAttribute),
-                String.class);
+        return node.evaluateAttribute(this.idAttribute, String.class);
     }
 
     @Override

@@ -8,7 +8,7 @@ import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.decoration.AbstractNodeDecoratorAttribute;
 
 /**
- * Validates that two attributes of a node are not the same.
+ * Validates that two attributes of a node are not the same. This is done based on the raw value, i.e. as in XML.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.

@@ -3,6 +3,7 @@ package org.opentrafficsim.editor.extensions;
 import java.awt.Color;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.djunits.value.vdouble.scalar.Angle;
 import org.djunits.value.vdouble.scalar.Direction;
@@ -122,7 +123,7 @@ public final class Adapters
      */
     public static <T> T parseOrNull(final Eval eval, final String value, final Class<T> clazz)
     {
-        return parseOrNull(eval, value, get(clazz));
+        return parseOrNull(eval, value, get(clazz), null);
     }
 
     /**
@@ -135,6 +136,36 @@ public final class Adapters
      */
     public static <T> T parseOrNull(final Eval eval, final String value, final ExpressionAdapter<T, ?> adapter)
     {
+        return parseOrNull(eval, value, adapter, null);
+    }
+
+    /**
+     * Returns the value of a string with the adapter registered for the given class, or {@code null} if the value is
+     * {@code null} or invalid.
+     * @param <T> type of the value after unmarshaling.
+     * @param eval expression evaluator.
+     * @param value value, can be {@code null}.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     * @return unmarshaled value, or {@code null} if the value is {@code null} or invalid.
+     */
+    public static <T> T parseOrNull(final Eval eval, final String value, final Class<T> clazz, final Runnable onInvalid)
+    {
+        return parseOrNull(eval, value, get(clazz), onInvalid);
+    }
+
+    /**
+     * Returns the value of a string with the given adapter, or {@code null} if the value is {@code null} or invalid.
+     * @param <T> type of the value after unmarshaling.
+     * @param eval expression evaluator.
+     * @param value value, can be {@code null}.
+     * @param adapter adapter for values of type T.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     * @return unmarshaled value, or {@code null} if the value is {@code null} or invalid.
+     */
+    public static <T> T parseOrNull(final Eval eval, final String value, final ExpressionAdapter<T, ?> adapter,
+            final Runnable onInvalid)
+    {
         try
         {
             return value == null ? null : adapter.unmarshal(value).get(eval);
@@ -142,7 +173,170 @@ public final class Adapters
         catch (IllegalArgumentException ex)
         {
             // illegal or missing value for adapter
+            if (onInvalid != null)
+            {
+                onInvalid.run();
+            }
             return null;
+        }
+    }
+
+    /**
+     * Executes with the evaluated value of an attribute. The execution is only invoked if the value is valid. If the value is
+     * {@code null}, the execution is invoked with a {@code null} value.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the attribute.
+     * @param attribute name of the attribute.
+     * @param clazz class for which to obtain the adapter.
+     */
+    public static <T> void executeForAttribute(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final String attribute, final Class<T> clazz)
+    {
+        executeForAttribute(execution, treeNode, attribute, clazz, null);
+    }
+
+    /**
+     * Executes with the evaluated value of an attribute. The execution is only invoked if the value is valid. If the value is
+     * {@code null}, the execution is invoked with a {@code null} value.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the attribute.
+     * @param attribute name of the attribute.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     */
+    public static <T> void executeForAttribute(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final String attribute, final Class<T> clazz, final Runnable onInvalid)
+    {
+        execute(execution, treeNode, attribute, true, clazz, onInvalid);
+    }
+
+    /**
+     * Executes with the evaluated value of an attribute. The execution is only invoked if the value is valid and not
+     * {@code null}.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the attribute.
+     * @param attribute name of the attribute.
+     * @param clazz class for which to obtain the adapter.
+     */
+    public static <T> void executeForNonNullAttribute(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final String attribute, final Class<T> clazz)
+    {
+        executeForNonNullAttribute(execution, treeNode, attribute, clazz, null);
+    }
+
+    /**
+     * Executes with the evaluated value of an attribute. The execution is only invoked if the value is valid and not
+     * {@code null}.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the attribute.
+     * @param attribute name of the attribute.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     */
+    public static <T> void executeForNonNullAttribute(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final String attribute, final Class<T> clazz, final Runnable onInvalid)
+    {
+        execute(execution, treeNode, attribute, false, clazz, onInvalid);
+    }
+
+    /**
+     * Executes with the evaluated value of a node. The execution is only invoked if the value is valid. If the value is
+     * {@code null}, the execution is invoked with a {@code null} value.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the value.
+     * @param clazz class for which to obtain the adapter.
+     */
+    public static <T> void executeForValue(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final Class<T> clazz)
+    {
+        executeForValue(execution, treeNode, clazz, null);
+    }
+
+    /**
+     * Executes with the evaluated value of a node. The execution is only invoked if the value is valid. If the value is
+     * {@code null}, the execution is invoked with a {@code null} value.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the value.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     */
+    public static <T> void executeForValue(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final Class<T> clazz, final Runnable onInvalid)
+    {
+        execute(execution, treeNode, null, true, clazz, onInvalid);
+    }
+
+    /**
+     * Executes with the evaluated value of a node. The execution is only invoked if the value is valid and not {@code null}.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the value.
+     * @param clazz class for which to obtain the adapter.
+     */
+    public static <T> void executeForNonNullValue(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final Class<T> clazz)
+    {
+        executeForNonNullValue(execution, treeNode, clazz, null);
+    }
+
+    /**
+     * Executes with the evaluated value of a node. The execution is only invoked if the value is valid and not {@code null}.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the value.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     */
+    public static <T> void executeForNonNullValue(final Consumer<T> execution, final XsdTreeNode treeNode,
+            final Class<T> clazz, final Runnable onInvalid)
+    {
+        execute(execution, treeNode, null, false, clazz, onInvalid);
+    }
+
+    /**
+     * Executes with the evaluated value of an attribute or node. The execution is only invoked if the value is valid. If the
+     * value is {@code null}, the execution is invoked with a {@code null} value if {@code null} is accepted.
+     * @param <T> type of the value to set.
+     * @param execution execution that receives a successfully derived value.
+     * @param treeNode node that has the attribute or value.
+     * @param attribute name of the attribute, or {@code null} to read the node value.
+     * @param acceptNull whether to accept a {@code null} value.
+     * @param clazz class for which to obtain the adapter.
+     * @param onInvalid execution when the value is invalid, may be {@code null}.
+     */
+    private static <T> void execute(final Consumer<T> execution, final XsdTreeNode treeNode, final String attribute,
+            final boolean acceptNull, final Class<T> clazz, final Runnable onInvalid)
+    {
+        String value = attribute == null ? treeNode.getValueOrDefault() : treeNode.getAttributeValueOrDefault(attribute);
+        if (value == null)
+        {
+            if (acceptNull)
+            {
+                execution.accept(null);
+            }
+            return;
+        }
+        try
+        {
+            execution.accept(get(clazz).unmarshal(value).get(treeNode.getRoot().getEval()));
+        }
+        catch (IllegalArgumentException ex)
+        {
+            // illegal or missing value for adapter, keep the old value
+            if (onInvalid != null)
+            {
+                onInvalid.run();
+            }
+        }
+        catch (Exception ex)
+        {
+            throw new OtsRuntimeException("Unexpected exception", ex);
         }
     }
 

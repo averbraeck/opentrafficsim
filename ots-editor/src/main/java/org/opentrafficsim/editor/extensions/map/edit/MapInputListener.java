@@ -714,8 +714,7 @@ public class MapInputListener extends InputListener implements EventListener
             {
                 XsdTreeNode centroid = element.getCoupledNodeAttribute("Centroid").orElse(null);
                 XsdTreeNode node = element.getCoupledNodeAttribute("Node").orElse(null);
-                Boolean outbound = Adapters.parseOrNull(this.editor.getEval().get(),
-                        element.getAttributeValueOrDefault("Outbound"), Boolean.class);
+                Boolean outbound = element.evaluateAttribute("Outbound", Boolean.class);
                 if (centroid == null || node == null || outbound == null)
                 {
                     continue;

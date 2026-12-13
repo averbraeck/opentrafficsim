@@ -14,7 +14,6 @@ import org.opentrafficsim.editor.ChildNodeFinder;
 import org.opentrafficsim.editor.EdtQueue;
 import org.opentrafficsim.editor.EvalWrapper;
 import org.opentrafficsim.editor.XsdTreeNode;
-import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.listeners.NodeBinding;
 import org.opentrafficsim.editor.listeners.RebindableSubscriptions;
 import org.opentrafficsim.editor.listeners.Subscriptions;
@@ -164,16 +163,7 @@ public class RoadLayoutListener extends DataListener<Map<XsdTreeNode, CseData>>
      */
     private Length getLength(final XsdTreeNode valueNode)
     {
-        try
-        {
-            return valueNode.isActive() ? Adapters.get(Length.class).unmarshal(valueNode.getValueOrDefault()).get(getEval())
-                    : null;
-        }
-        catch (RuntimeException exception)
-        {
-            // probably an invalid length value specified
-            return null;
-        }
+        return valueNode.isActive() ? valueNode.evaluateValue(Length.class) : null;
     }
 
     /**

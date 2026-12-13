@@ -5,7 +5,6 @@ import org.djutils.draw.line.Polygon2d;
 import org.djutils.draw.point.DirectedPoint2d;
 import org.opentrafficsim.animation.road.PriorityAnimation.PriorityData;
 import org.opentrafficsim.base.geometry.OtsShape;
-import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.road.network.CrossSectionLink.Priority;
 
 /**
@@ -114,8 +113,7 @@ public class MapPriorityData implements PriorityData
      */
     private boolean is(final Priority priority)
     {
-        return priority.equals(Adapters.parseOrNull(this.linkData.getEval().get(),
-                this.linkData.getNode().getAttributeValueOrDefault("Priority"), Priority.class));
+        return priority.equals(this.linkData.getNode().evaluateAttribute("Priority", Priority.class));
     }
 
     @Override

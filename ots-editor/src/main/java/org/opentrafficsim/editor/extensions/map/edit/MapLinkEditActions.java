@@ -14,7 +14,6 @@ import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.draw.line.PolyLine2d;
 import org.djutils.draw.point.DirectedPoint2d;
 import org.djutils.draw.point.Point2d;
-import org.djutils.eval.Eval;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.Undo.ActionType;
 import org.opentrafficsim.editor.XsdPaths;
@@ -87,10 +86,8 @@ final class MapLinkEditActions
         }
 
         XsdTreeNode linkNode = linkData.getNode();
-        String startId =
-                Adapters.parseOrNull(linkData.getEval().get(), linkNode.getAttributeValueOrDefault("NodeStart"), String.class);
-        String endId =
-                Adapters.parseOrNull(linkData.getEval().get(), linkNode.getAttributeValueOrDefault("NodeEnd"), String.class);
+        String startId = linkNode.evaluateAttribute("NodeStart", String.class);
+        String endId = linkNode.evaluateAttribute("NodeEnd", String.class);
         if (startId == null || endId == null)
         {
             return null;
@@ -157,7 +154,7 @@ final class MapLinkEditActions
         linkNode.setAttributeValue("OffsetEnd", null);
         newLink.setAttributeValue("OffsetStart", null);
 
-        assignSplitChildren(linkNode, newLink, f, len, linkData.getEditor().getEval().get(), latterLinkId);
+        assignSplitChildren(linkNode, newLink, f, len, latterLinkId);
 
         if (formerCoordinateNodes > 0)
         {
@@ -198,11 +195,10 @@ final class MapLinkEditActions
      * @param newLink duplicate of the original link node, representing the latter part
      * @param splitFraction fractional location of the split on the original link
      * @param linkLength length of the original link
-     * @param eval expression evaluator used to parse {@code Position} values, may be {@code null}
      * @param newLinkId id that the latter link will receive, used to shift couplings to children that remain on that link
      */
     private static void assignSplitChildren(final XsdTreeNode linkNode, final XsdTreeNode newLink, final double splitFraction,
-            final double linkLength, final Eval eval, final String newLinkId)
+            final double linkLength, final String newLinkId)
     {
         if (linkNode == null || newLink == null)
         {
@@ -214,8 +210,7 @@ final class MapLinkEditActions
         {
             XsdTreeNode original = originalChildren.get(index);
             XsdTreeNode copy = copiedChildren.get(index);
-            String positionValue = original.getAttributeValueOrDefault("Position");
-            LengthBeginEnd position = Adapters.parseOrNull(eval, positionValue, LengthBeginEnd.class);
+            LengthBeginEnd position = original.evaluateAttribute("Position", LengthBeginEnd.class);
             double positionFraction = positionFraction(position, linkLength);
             if (!Double.isNaN(positionFraction) && positionFraction >= splitFraction)
             {
@@ -325,10 +320,8 @@ final class MapLinkEditActions
         }
 
         String nodeId = node.getId();
-        String upstreamNodeId =
-                Adapters.parseOrNull(editor.getEval().get(), upstream.getAttributeValueOrDefault("NodeStart"), String.class);
-        String downstreamNodeId =
-                Adapters.parseOrNull(editor.getEval().get(), downstream.getAttributeValueOrDefault("NodeEnd"), String.class);
+        String upstreamNodeId = upstream.evaluateAttribute("NodeStart", String.class);
+        String downstreamNodeId = downstream.evaluateAttribute("NodeEnd", String.class);
         if (upstreamNodeId == null || downstreamNodeId == null)
         {
             return Optional.of(false);
@@ -370,7 +363,7 @@ final class MapLinkEditActions
         String remainingLinkId = upstream.getId();
 
         mergeCoordinates(upstream, downstreamCoordinates);
-        movePositionedChildren(upstream, downstream, upstreamLength, downstreamLength, remainingLinkId, editor.getEval().get());
+        movePositionedChildren(upstream, downstream, upstreamLength, downstreamLength, remainingLinkId);
         downstream.remove();
         node.remove();
         return Optional.of(true);
@@ -443,10 +436,9 @@ final class MapLinkEditActions
      * @param upstreamLength length of the upstream link
      * @param downstreamLength length of the downstream link
      * @param remainingLinkId ID of the remaining link
-     * @param eval expression evaluator used to parse {@code Position} values, may be {@code null}
      */
     private static void movePositionedChildren(final XsdTreeNode upstream, final XsdTreeNode downstream,
-            final double upstreamLength, final double downstreamLength, final String remainingLinkId, final Eval eval)
+            final double upstreamLength, final double downstreamLength, final String remainingLinkId)
     {
         List<XsdTreeNode> originals = findPositionedLinkChildren(downstream);
         List<XsdTreeNode> copies = new ArrayList<>();
@@ -462,8 +454,7 @@ final class MapLinkEditActions
         double mergedLength = upstreamLength + downstreamLength;
         for (XsdTreeNode copy : copies)
         {
-            LengthBeginEnd position =
-                    Adapters.parseOrNull(eval, copy.getAttributeValueOrDefault("Position"), LengthBeginEnd.class);
+            LengthBeginEnd position = copy.evaluateAttribute("Position", LengthBeginEnd.class);
             String adaptedPosition = adaptMergePosition(position, upstreamLength, downstreamLength, mergedLength);
             if (adaptedPosition != null)
             {

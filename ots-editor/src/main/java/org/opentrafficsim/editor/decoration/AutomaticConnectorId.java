@@ -3,12 +3,10 @@ package org.opentrafficsim.editor.decoration;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
-import org.opentrafficsim.editor.extensions.Adapters;
 
 /**
- * Sets the Id of a connector when it is not defined yet, and Node, Centroid and Outbound are defined. An Id following
- * the {@code Node-Centroid} or {@code Centroid-Node} pattern is updated immediately when one of those attributes
- * changes.
+ * Sets the Id of a connector when it is not defined yet, and Node, Centroid and Outbound are defined. An Id following the
+ * {@code Node-Centroid} or {@code Centroid-Node} pattern is updated immediately when one of those attributes changes.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
@@ -30,11 +28,9 @@ public class AutomaticConnectorId extends AutomaticLinkId
     @Override
     public void notifyAttributeChanged(final XsdTreeNode node, final String attribute)
     {
-        String nodeId = Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Node"), String.class);
-        String centroidId =
-                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Centroid"), String.class);
-        Boolean outboundValue =
-                Adapters.parseOrNull(node.getRoot().getEval(), node.getAttributeValueOrDefault("Outbound"), Boolean.class);
+        String nodeId = node.evaluateAttribute("Node", String.class);
+        String centroidId = node.evaluateAttribute("Centroid", String.class);
+        Boolean outboundValue = node.evaluateAttribute("Outbound", Boolean.class);
         if (nodeId == null || centroidId == null || outboundValue == null)
         {
             return;

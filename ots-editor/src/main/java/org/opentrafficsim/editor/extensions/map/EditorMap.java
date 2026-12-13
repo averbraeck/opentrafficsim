@@ -86,7 +86,6 @@ import org.opentrafficsim.editor.Undo;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
-import org.opentrafficsim.editor.extensions.Adapters;
 import org.opentrafficsim.editor.extensions.map.edit.MapInputListener;
 import org.opentrafficsim.editor.listeners.Subscriptions;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.CseData;
@@ -553,8 +552,7 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         if (animation instanceof LinkAnimation linkAnimation)
         {
             String selected = (String) this.defaultLinkType.getSelectedItem();
-            String linkType = Adapters.parseOrNull(this.editor.getEval().get(),
-                    linkData.getNode().getAttributeValueOrDefault("Type"), String.class);
+            String linkType = linkData.getNode().evaluateAttribute("Type", String.class);
             if (this.linkTypeShowButton.isSelected() && selected != null && selected.equals(linkType))
             {
                 linkAnimation.setColor(LINK_TYPE_COLOR);

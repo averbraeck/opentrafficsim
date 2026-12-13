@@ -316,7 +316,7 @@ public final class RoadLayoutIcon
         {
             return new StripeInfo(List.of(), Length.ZERO);
         }
-        XsdTreeNode stripeNode = MapStripeDefinitionUtil.resolveStripeNode(node, eval);
+        XsdTreeNode stripeNode = MapStripeDefinitionUtil.resolveStripeNode(node);
         if (stripeNode == null)
         {
             return new StripeInfo(List.of(), Length.ZERO);

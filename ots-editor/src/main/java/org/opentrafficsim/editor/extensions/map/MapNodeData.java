@@ -162,11 +162,13 @@ public class MapNodeData extends MapData implements NodeData, EventListener
         }
         else if ("Coordinate".equals(attribute))
         {
-            executeForAttribute((v) -> this.coordinate = v, getNode(), "Coordinate", Adapters.get(Point2d.class));
+            Adapters.executeForAttribute((v) -> this.coordinate = v, getNode(), "Coordinate", Point2d.class,
+                    this::setInvalid);
         }
         else if ("Direction".equals(attribute))
         {
-            executeForAttribute((v) -> this.direction = v, getNode(), "Direction", Adapters.get(Direction.class));
+            Adapters.executeForAttribute((v) -> this.direction = v, getNode(), "Direction", Direction.class,
+                    this::setInvalid);
         }
         else
         {
@@ -207,11 +209,11 @@ public class MapNodeData extends MapData implements NodeData, EventListener
     public void update()
     {
         this.id = getNode().getId() == null ? "" : getNode().getId();
-        executeForAttribute((v) -> this.coordinate = v, getNode(), "Coordinate", Adapters.get(Point2d.class));
+        Adapters.executeForAttribute((v) -> this.coordinate = v, getNode(), "Coordinate", Point2d.class, this::setInvalid);
         XsdTreeNode node = getNode();
         if (node != null && node.getPathString().equals(XsdPaths.NODE)) // Centroids have no direction
         {
-            executeForAttribute((v) -> this.direction = v, node, "Direction", Adapters.get(Direction.class));
+            Adapters.executeForAttribute((v) -> this.direction = v, node, "Direction", Direction.class, this::setInvalid);
         }
         setLocation();
         setColor();
