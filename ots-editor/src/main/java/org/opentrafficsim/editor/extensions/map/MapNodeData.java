@@ -51,13 +51,13 @@ public class MapNodeData extends MapData implements NodeData, EventListener
     private String id = "";
 
     /** Coordinate attribute. */
-    private Point2d coordinate = null;
+    private Point2d coordinate;
 
     /** Direction attribute. */
-    private Direction direction = null;
+    private Direction direction;
 
     /** Location. */
-    private DirectedPoint2d location = new DirectedPoint2d(0.0, 0.0, 0.0);
+    private DirectedPoint2d location;
 
     /** Absolute contour. */
     private Polygon2d absoluteContour;
@@ -92,9 +92,6 @@ public class MapNodeData extends MapData implements NodeData, EventListener
                 notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Direction", null}));
             }
         }
-        this.absoluteContour = OtsShape.boundsAsAbsoluteContour(this);
-        this.relativeContour =
-                new Polygon2d(0.0, OtsShape.toRelativeTransform(this.location).transform(this.absoluteContour.iterator()));
     }
 
     @Override
