@@ -13,6 +13,7 @@ import org.djutils.exceptions.Throw;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.logger.Logger;
 import org.opentrafficsim.editor.DocumentReader;
+import org.opentrafficsim.editor.Schema;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.w3c.dom.Node;
 
@@ -71,8 +72,8 @@ public abstract class XPathValidator implements ValueValidator
         this.ignoreValidation = ignoreValidation;
 
         // selectors
-        this.selectors = DocumentReader.getAttribute(DocumentReader.getChild(this.keyNode, "xsd:selector").get(), "xpath").get()
-                .replace("ots:", "").split("\\|");
+        String sel = DocumentReader.getAttribute(DocumentReader.getChild(this.keyNode, "xsd:selector").get(), "xpath").get();
+        this.selectors = Schema.stripOts(sel).split("\\|");
         this.selectorPatterns = new Pattern[this.selectors.length];
         for (int patternIndex = 0; patternIndex < this.selectors.length; patternIndex++)
         {
@@ -381,7 +382,7 @@ public abstract class XPathValidator implements ValueValidator
          */
         Field(final String fullFieldPath)
         {
-            this.fullFieldPath = fullFieldPath.replace("ots:", "").replace(" ", "");
+            this.fullFieldPath = Schema.stripOts(fullFieldPath).replace(" ", "");
             this.fieldPaths = this.fullFieldPath.split("\\|");
             for (int i = 0; i < this.fieldPaths.length; i++)
             {

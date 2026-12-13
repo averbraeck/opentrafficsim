@@ -200,7 +200,7 @@ public class Schema
 
         if (node.getNodeName().equals("xsd:extension"))
         {
-            String base = DocumentReader.getAttribute(node, "base").get().replace("ots:", "");
+            String base = stripOts(DocumentReader.getAttribute(node, "base").get());
             if (!base.startsWith("xsd:"))
             {
                 Optional<Node> baseNode = getType(base);
@@ -247,7 +247,7 @@ public class Schema
             String ref = DocumentReader.getAttribute(node, "ref").orElse(null);
             if (ref != null)
             {
-                ref = ref.replace("ots:", "");
+                ref = stripOts(ref);
                 nextNode = getElement(ref).get();
                 /*
                  * There might be more exotic referring situations than this one. Here, we have an <xsd:element ref="Model">
@@ -397,6 +397,16 @@ public class Schema
     }
 
     /**
+     * Strips the "ots:" namespace prefix from the given value.
+     * @param value the value to strip, may be {@code null}
+     * @return the value without "ots:" prefixes, or {@code null} when the input is {@code null}
+     */
+    public static String stripOts(final String value)
+    {
+        return value == null ? null : value.replace("ots:", "");
+    }
+
+    /**
      * Returns the index of a bang, as {@link ResourceResolver} does, in which case no double "jar:" should be added by it.
      * @param s string
      * @return index of bang
@@ -445,7 +455,7 @@ public class Schema
         String type = DocumentReader.getAttribute(node, "type").orElse(null);
         if (type != null && !type.startsWith("xsd:"))
         {
-            type = type.replace("ots:", "");
+            type = stripOts(type);
             this.referredTypes.computeIfAbsent(type, (key) -> new LinkedHashSet<>())
                     .add(path.isEmpty() ? DocumentReader.getAttribute(node, "name").get()
                             : path + "." + DocumentReader.getAttribute(node, "name").get());
@@ -472,7 +482,7 @@ public class Schema
      */
     private void ref(final String path, final Node node)
     {
-        String ref = DocumentReader.getAttribute(node, "ref").get().replace("ots:", "");
+        String ref = stripOts(DocumentReader.getAttribute(node, "ref").get());
         if (ref.equals("xi:include"))
         {
             return;
@@ -499,7 +509,7 @@ public class Schema
         String type = DocumentReader.getAttribute(node, "type").orElse(null);
         if (type != null)
         {
-            type = DocumentReader.getAttribute(node, "type").get().replace("ots:", "");
+            type = stripOts(DocumentReader.getAttribute(node, "type").get());
             String name = DocumentReader.getAttribute(node, "name").get();
             this.referredTypes.computeIfAbsent(type, (key) -> new LinkedHashSet<>()).add(path + "." + name);
         }
@@ -534,7 +544,7 @@ public class Schema
          */
         for (String type : DocumentReader.getAttribute(node, "memberTypes").get().split(" "))
         {
-            this.referredTypes.computeIfAbsent(type.replace("ots:", ""), (key) -> new LinkedHashSet<>()).add(path);
+            this.referredTypes.computeIfAbsent(stripOts(type), (key) -> new LinkedHashSet<>()).add(path);
         }
         read(path, node, true);
     }
@@ -657,7 +667,7 @@ public class Schema
             String fullPath = nodeEntry.getKey();
             Node node = nodeEntry.getValue();
             String keyref = DocumentReader.getAttribute(node, "name").get();
-            String keyName = DocumentReader.getAttribute(node, "refer").get().replace("ots:", "");
+            String keyName = stripOts(DocumentReader.getAttribute(node, "refer").get());
             Node key = null;
             boolean keyFound = false;
             Iterator<Node> iterator = this.keys.values().iterator();
@@ -719,7 +729,7 @@ public class Schema
         int index = xpath.indexOf("/");
         String name = index < 0 ? xpath : xpath.substring(0, index);
         String remainder = index < 0 ? null : xpath.substring(index);
-        name = name.replace("ots:", "");
+        name = stripOts(name);
         boolean found = false;
         if (name.equals(DocumentReader.getAttribute(selected, "name").orElse(null)))
         {
@@ -813,7 +823,7 @@ public class Schema
     {
         Node child = DocumentReader.getChild(node, "xsd:selector").get();
         String xpath = DocumentReader.getAttribute(child, "xpath").get();
-        xpath = xpath.replace("ots:", "");
+        xpath = stripOts(xpath);
         return xpath;
     }
 
@@ -901,7 +911,7 @@ public class Schema
      */
     public Optional<Node> getElement(final String path)
     {
-        return Optional.ofNullable(this.elements.get(path.replace("ots:", "")));
+        return Optional.ofNullable(this.elements.get(stripOts(path)));
     }
 
     /**
@@ -911,7 +921,7 @@ public class Schema
      */
     public Optional<Node> getType(final String base)
     {
-        return Optional.ofNullable(this.types.get(base.replace("ots:", "")));
+        return Optional.ofNullable(this.types.get(stripOts(base)));
     }
 
     /**

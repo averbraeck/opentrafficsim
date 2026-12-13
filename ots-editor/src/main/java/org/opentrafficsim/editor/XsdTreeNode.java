@@ -914,7 +914,7 @@ public class XsdTreeNode extends LocalEventProducer
         {
             Document document = DocumentReader.open(documentResource);
             Node xsdIncludeNode = document.getFirstChild();
-            String nameXml = xsdIncludeNode.getNodeName().replace("ots:", "");
+            String nameXml = Schema.stripOts(xsdIncludeNode.getNodeName());
             // Load the include file in to a node with semantics equal to a sibling with the same name. E.g. an include
             // with a main <ots:GtuTypes> tag can be loaded by an include next to a GtuTypes node.
             for (XsdTreeNode sibling : this.parent.children)
@@ -2100,14 +2100,14 @@ public class XsdTreeNode extends LocalEventProducer
         Optional<String> ref = DocumentReader.getAttribute(node, "ref");
         if (ref.isPresent())
         {
-            return ref.get().replace("ots:", "");
+            return Schema.stripOts(ref.get());
         }
         Optional<String> name = DocumentReader.getAttribute(node, "name");
         if (name.isPresent())
         {
-            return name.get().replace("ots:", "");
+            return Schema.stripOts(name.get());
         }
-        return node.getNodeName().replace("ots:", "");
+        return Schema.stripOts(node.getNodeName());
     }
 
     /**
@@ -2977,7 +2977,7 @@ public class XsdTreeNode extends LocalEventProducer
                     boolean relevantForAny = false;
                     for (int indexXml = 0; indexXml < nodeXml.getChildNodes().getLength(); indexXml++)
                     {
-                        String xmlName = nodeXml.getChildNodes().item(indexXml).getNodeName().replace("ots:", "");
+                        String xmlName = Schema.stripOts(nodeXml.getChildNodes().item(indexXml).getNodeName());
                         if (this.children.get(index).isRelevantNode(xmlName))
                         {
                             relevantForAny = true;
@@ -3068,7 +3068,7 @@ public class XsdTreeNode extends LocalEventProducer
             }
 
             // find relevant node: previous node, or skip to next until we find the relevant node
-            String nameXml = childNodeXml.getNodeName().replace("ots:", "");
+            String nameXml = Schema.stripOts(childNodeXml.getNodeName());
             if (xsdTreeNodeIndex > 0 && this.children.get(xsdTreeNodeIndex - 1).isRelevantNode(nameXml))
             {
                 if (xsdTreeNodeIndex >= this.children.size() || !this.children.get(xsdTreeNodeIndex).isRelevantNode(nameXml))

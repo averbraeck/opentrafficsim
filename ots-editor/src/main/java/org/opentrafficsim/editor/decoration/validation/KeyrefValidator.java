@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 
 import org.djutils.exceptions.Throw;
 import org.opentrafficsim.editor.DocumentReader;
+import org.opentrafficsim.editor.Schema;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 import org.w3c.dom.Node;
@@ -59,7 +60,7 @@ public class KeyrefValidator extends XPathValidator implements CoupledValidator
         Throw.when(!keyrefNode.getNodeName().equals("xsd:keyref"), IllegalArgumentException.class,
                 "The given node is not an xsd:keyref node.");
         Throw.whenNull(refer, "Refer validator may not be null.");
-        String referName = DocumentReader.getAttribute(keyrefNode, "refer").get().replace("ots:", "");
+        String referName = Schema.stripOts(DocumentReader.getAttribute(keyrefNode, "refer").get());
         Throw.when(!referName.equals(refer.getKeyName()), IllegalArgumentException.class,
                 "The key node refers to key/unique %s, but the provided refer validator has name %s.", referName,
                 refer.getKeyName());

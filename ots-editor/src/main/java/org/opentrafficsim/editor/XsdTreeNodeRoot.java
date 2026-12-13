@@ -212,7 +212,7 @@ public class XsdTreeNodeRoot extends XsdTreeNode
         Set<KeyrefValidator> keyrefs = new LinkedHashSet<>();
         for (Entry<String, Node> entry : schema.keyrefs().entrySet())
         {
-            String keyName = DocumentReader.getAttribute(entry.getValue(), "refer").get().replace("ots:", "");
+            String keyName = Schema.stripOts(DocumentReader.getAttribute(entry.getValue(), "refer").get());
             for (KeyValidator key : keys)
             {
                 if (key.getKeyName().equals(keyName))
