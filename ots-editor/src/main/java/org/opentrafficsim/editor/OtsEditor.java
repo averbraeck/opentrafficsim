@@ -474,7 +474,10 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.attributesTable = createAttributesTable();
         this.rightSplitPane.setBottomComponent(new JScrollPane(this.attributesTable));
         this.actions = new Actions(this, this.attributesTable);
-        this.actions.setTreeTable(this.treeTable);
+
+        // wire the tree table once; initializeTree() only replaces the model/root afterwards
+        setupTreeTable();
+
         new AttributesKeyListener(this, this.attributesTable);
 
         addMenuBar();
@@ -1010,8 +1013,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         AttributesCellEditor editor = new AttributesCellEditor(table, this);
         table.setDefaultEditor(String.class, editor);
         table.addMouseListener(new AttributesMouseListener(this, table));
-        table.getSelectionModel()
-                .addListSelectionListener(new AttributesListSelectionListener(this, table));
+        table.getSelectionModel().addListSelectionListener(new AttributesListSelectionListener(this, table));
         AttributesTableModel.applyColumnWidth(table);
         return table;
     }
@@ -1342,13 +1344,64 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.selectionModel.clearSelection();
         this.attributesTable.getSelectionModel().clearSelection();
 
-        // tree table
-        XsdTreeTableModel treeModel = new XsdTreeTableModel(this.xsdDocument, this.evalWrapper, this.searchToggle::isSelected,
-                this.search::getText, () -> (String) this.searchColumn.getSelectedItem(), this.worker);
-        this.treeTable = new AppearanceControlTreeTable(treeModel);
-        treeModel.setTreeTable(this.treeTable);
+        XsdTreeTableModel treeModel = (XsdTreeTableModel) this.treeTable.getTree().getModel();
+        treeModel.reinitialize(this.xsdDocument, this.evalWrapper, this.worker);
+
+        final XsdTreeNodeRoot root = treeModel.getDataRoot();
+        if (root != null)
+        {
+            root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.ACTIVATION_CHANGED);
+            root.addAllNodesListener(this.highlightValidityListener, XsdTreeNodeRoot.NODE_REMOVED);
+            root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.OPTION_CHANGED);
+        }
+        if (this.changesListener != null)
+        {
+            this.changesListener.destroy();
+        }
+        this.changesListener = new ChangesListener(this, root, this.scenario);
+        fireEvent(NEW_FILE, root);
+
+        setUnsavedChanges(false);
+        if (this.autosave != null)
+        {
+            this.autosave.shutdown();
+        }
+        this.autosave = Executors.newSingleThreadScheduledExecutor((runnable) -> new Thread(runnable, "autosave-scheduler"));
+        long autisaveMs = PROPERTIES_STORE.getInteger(AUTOSAVE_MS_KEY);
+        long request = this.autosaveRequest.incrementAndGet();
+        this.autosave.scheduleAtFixedRate(() ->
+        {
+            if (request != this.autosaveRequest.get())
+            {
+                return; // superseded
+            }
+            try
+            {
+                // Run on the worker, which also runs file loading, so that autosave never reads the data structure while it is
+                // being built on that thread.
+                this.worker.scheduleWork(() ->
+                {
+                    if (request != this.autosaveRequest.get() || this.worker.modalBulk)
+                    {
+                        return; // superseded, or the data structure is being built on another thread
+                    }
+                    OtsEditor.this.autosave(root);
+                });
+            }
+            catch (RuntimeException exception)
+            {
+                // worker has been shut down
+            }
+        }, autisaveMs, autisaveMs, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Configures the tree table once. It is reused across file/schema reloads; only the model root is replaced.
+     * @throws IOException when a resource can not be loaded
+     */
+    private void setupTreeTable() throws IOException
+    {
         this.treeTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        this.actions = new Actions(this, this.attributesTable);
         this.actions.setTreeTable(this.treeTable);
         this.treeTable.putClientProperty("terminateEditOnFocusLost", true);
         this.treeTable.setDefaultRenderer(String.class, new StringCellRenderer(this.treeTable));
@@ -1409,55 +1462,6 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         // listener to keyboard shortcuts and key events that should start (i.e. end previous) undo actions
         new XsdTreeKeyListener(this, this.treeTable);
-
-        int dividerLocation = this.rightSplitPane.getDividerLocation();
-        this.rightSplitPane.setTopComponent(new JScrollPane(this.treeTable));
-        this.rightSplitPane.setDividerLocation(dividerLocation);
-
-        final XsdTreeNodeRoot root = treeModel.getDataRoot();
-        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.ACTIVATION_CHANGED);
-        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNodeRoot.NODE_REMOVED);
-        root.addAllNodesListener(this.highlightValidityListener, XsdTreeNode.OPTION_CHANGED);
-        if (this.changesListener != null)
-        {
-            this.changesListener.destroy();
-        }
-        this.changesListener = new ChangesListener(this, root, this.scenario);
-        fireEvent(NEW_FILE, root);
-
-        setUnsavedChanges(false);
-        if (this.autosave != null)
-        {
-            this.autosave.shutdown();
-        }
-        this.autosave = Executors.newSingleThreadScheduledExecutor((runnable) -> new Thread(runnable, "autosave-scheduler"));
-        long autisaveMs = PROPERTIES_STORE.getInteger(AUTOSAVE_MS_KEY);
-        long request = this.autosaveRequest.incrementAndGet();
-        this.autosave.scheduleAtFixedRate(() ->
-        {
-            if (request != this.autosaveRequest.get())
-            {
-                return; // superseded
-            }
-            try
-            {
-                // Run on the worker, which also runs file loading, so that autosave never reads the data structure while it is
-                // being built on that thread.
-                this.worker.scheduleWork(() ->
-                {
-                    if (request != this.autosaveRequest.get() || this.worker.modalBulk)
-                    {
-                        return; // superseded, or the data structure is being built on another thread
-                    }
-                    OtsEditor.this.autosave(root);
-                });
-            }
-            catch (RuntimeException exception)
-            {
-                // worker has been shut down
-            }
-        }, autisaveMs, autisaveMs, TimeUnit.MILLISECONDS);
-        setAppearance(getAppearance()); // because of new AppearanceControlTreeTable
     }
 
     /**

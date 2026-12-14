@@ -70,7 +70,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     private boolean restoringSelection;
 
     /** Root of the data structure. */
-    private final XsdTreeNodeRoot dataStructureRoot;
+    private XsdTreeNodeRoot dataStructureRoot;
 
     /**
      * Nodes that have been inserted into the tree table model. This is used to prevent removal or replacement events for nodes
@@ -79,7 +79,7 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
     private final Set<XsdTreeNode> inserted = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** Whether changes should be ignored, e.g. while loading a file. */
-    private final Supplier<Boolean> ignoreChanges;
+    private Supplier<Boolean> ignoreChanges;
 
     /**
      * Whether modal bulk work is in progress on another thread. While set, this model presents an empty tree to Swing,
@@ -122,12 +122,43 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             final Supplier<Boolean> filterEnabled, final Supplier<String> filterText, final Supplier<String> filterColumn,
             final Worker worker)
     {
-        super(document == null ? null : new XsdTreeNodeRoot(new Schema(document), evalSupplier, worker));
-        this.dataStructureRoot = (XsdTreeNodeRoot) this.root; // created in line above, set by super
-        this.ignoreChanges = worker::bulkWork;
+        super(null);
         this.filterEnabled = filterEnabled;
         this.filterText = filterText;
         this.filterColumn = filterColumn;
+        reinitialize(document, evalSupplier, worker);
+    }
+
+    /**
+     * Reinitializes this model with a new data structure root. This allows a single model (and thus a single JTreeTable) to be
+     * reused when a new schema/file is loaded. Existing listeners on the previous root are removed.
+     * @param document XSD document, may be {@code null} to clear the model
+     * @param evalSupplier eval supplier
+     * @param worker worker
+     */
+    public void reinitialize(final Document document, final Supplier<Eval> evalSupplier, final Worker worker)
+    {
+        if (this.dataStructureRoot != null)
+        {
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNodeRoot.NODE_CREATED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNodeRoot.NODE_REMOVED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNode.VALUE_CHANGED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNode.OPTION_CHANGED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNode.ACTIVATION_CHANGED);
+            this.dataStructureRoot.removeAllNodesListener(this, XsdTreeNode.MOVED);
+        }
+        this.ignoreChanges = worker::bulkWork;
+        this.dataStructureRoot = document == null ? null : new XsdTreeNodeRoot(new Schema(document), evalSupplier, worker);
+        this.root = this.dataStructureRoot;
+        this.selectedNode = null;
+        this.updatingSelection = false;
+        this.restoringSelection = false;
+        this.inserted.clear();
+        this.visibilityCache.clear();
+        this.visibilityFilter = null;
+        this.filterTextSource = null;
+        this.normalizedFilter = null;
         if (this.dataStructureRoot != null)
         {
             this.dataStructureRoot.addAllNodesListener(this, XsdTreeNodeRoot.NODE_CREATED);
@@ -137,7 +168,9 @@ public class XsdTreeTableModel extends AbstractTreeTableModel implements EventLi
             this.dataStructureRoot.addAllNodesListener(this, XsdTreeNode.OPTION_CHANGED);
             this.dataStructureRoot.addAllNodesListener(this, XsdTreeNode.ACTIVATION_CHANGED);
             this.dataStructureRoot.addAllNodesListener(this, XsdTreeNode.MOVED);
+            markInserted(this.dataStructureRoot);
         }
+        fireTreeStructureChanged(this, new Object[] {this.root}, null, null);
     }
 
     /**

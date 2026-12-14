@@ -122,6 +122,16 @@ public class XsdTreeNodeRoot extends XsdTreeNode
     }
 
     /**
+     * Remove a listener that receives events on any node in the tree.
+     * @param listener listener
+     * @param type event type
+     */
+    public void removeAllNodesListener(final EventListener listener, final EventType type)
+    {
+        this.allEventProducer.removeListener(listener, type);
+    }
+
+    /**
      * Returns the base URI.
      * @return base URI
      */
