@@ -259,9 +259,12 @@ public class StripeAnimation extends OtsRenderable<StripeData>
             }
             first = false;
 
-            DirectionalPolyLine dashCenter = centerLine.extractFractional(start / centerLength, end / centerLength);
-            dashCenter.directionalOffsetLine(width / 2).iterator().forEachRemaining(result::add);
-            dashCenter.directionalOffsetLine(-width / 2).reverse().iterator().forEachRemaining(result::add);
+            if (end - start > 1e-3)
+            {
+                DirectionalPolyLine dashCenter = centerLine.extractFractional(start / centerLength, end / centerLength);
+                dashCenter.directionalOffsetLine(width / 2).iterator().forEachRemaining(result::add);
+                dashCenter.directionalOffsetLine(-width / 2).reverse().iterator().forEachRemaining(result::add);
+            }
         }
         return result;
     }
