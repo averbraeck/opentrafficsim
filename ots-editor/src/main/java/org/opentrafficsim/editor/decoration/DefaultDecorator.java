@@ -101,7 +101,7 @@ public final class DefaultDecorator
         editor.setCustomIcon(".GtuType", gtuIcon);
         editor.setCustomIcon(".GtuTemplate", gtuIcon);
         editor.setCustomIcon(".RoadLayout", roadIcon);
-        editor.setCustomIcon(XsdPaths.LINK + ".DefinedLayout", roadIcon);
+        editor.setCustomIcon(XsdPaths.LINK_DEFINED_LAYOUT, roadIcon);
         editor.setCustomIcon(XsdPaths.NETWORK, IconUtil.of("Network24.png").imageSize(s, s).get());
         editor.setCustomIcon(".Node", nodeIcon);
         editor.setCustomIcon(".Centroid", IconUtil.of("Centroid24.png").imageSize(s, s).get());
@@ -203,14 +203,13 @@ public final class DefaultDecorator
      */
     private static void setupValueStringFunctions(final OtsEditor editor)
     {
-        new ValuesStringFunction(editor, XsdPaths.LINK + ".LaneOverride", "@Lane");
-        new ValuesStringFunction(editor, XsdPaths.LINK + ".StripeOverride", "@Stripe");
-        new ValuesStringFunction(editor, XsdPaths.LINK + ".TrafficLight", "@Lane");
+        new ValuesStringFunction(editor, XsdPaths.LANE_OVERRIDE, "@Lane");
+        new ValuesStringFunction(editor, XsdPaths.STRIPE_OVERRIDE, "@Stripe");
+        new ValuesStringFunction(editor, XsdPaths.TRAFFIC_LIGHT, "@Lane");
         new ValuesStringFunction(editor, "Ots.Demand.Od.Cell", "@Origin", "@Destination", "@Category");
-        new ValuesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.Markov.State", "@GtuType", "@Parent",
-                "@Correlation");
+        new ValuesStringFunction(editor, XsdPaths.OD_OPTIONS_ITEM_MARKOV_STATE, "@GtuType", "@Parent", "@Correlation");
         new ValuesStringFunction(editor, "Ots.Demand.OdOptions.OdOptionsItem.LaneBiases.DefinedLaneBias", "@GtuType");
-        new ValuesStringFunction(editor, "Ots.Demand.Generator", "@Link", "@Lane");
+        new ValuesStringFunction(editor, XsdPaths.GENERATOR, "@Link", "@Lane");
         new ValuesStringFunction(editor, "Ots.Control.FixedTime.SignalGroup.TrafficLight", "@Link", "@Lane", "@TrafficLightId");
         new ValuesStringFunction(editor, "Ots.Control.FixedTime.Cycle", "@SignalGroupId", "@Offset", "@PreGreen", "@Green",
                 "@Yellow");
@@ -222,7 +221,7 @@ public final class DefaultDecorator
         new ValuesStringFunction(editor, "Ots.Models.Model.GtuTypeParameters", "@GtuType");
         new ValuesStringFunction(editor, "Ots.Models.Model.TacticalPlanner.Lmrs.GtuTypeModel", "@GtuType");
         new ValuesStringFunction(editor, XsdPaths.DEFINED_ROADLAYOUT + ".Stripe", "@StripeType");
-        new ValuesStringFunction(editor, XsdPaths.ROADLAYOUT + ".Stripe", ".DefinedStripe");
+        new ValuesStringFunction(editor, XsdPaths.LINK_ROADLAYOUT + ".Stripe", ".DefinedStripe");
         new ValuesStringFunction(editor, ".RoadLayout.Lane", ".Width");
         new ValuesStringFunction(editor, ".RoadLayout.Shoulder", ".Width");
         new ValuesStringFunction(editor, ".TemporalSpeedLimit.SpeedLimit", "@StartTimeOfDay");
@@ -246,27 +245,26 @@ public final class DefaultDecorator
         new ParentValidator(editor, XsdPaths.DEFINED_LINKTYPE);
         new ParentValidator(editor, XsdPaths.DEFINED_LANETYPE);
         new ParentValidator(editor, "Ots.Definitions.DetectorTypes.DetectorType");
-        new ParentValidator(editor, "Ots.Demand.OdOptions.OdOptionsItem.Markov.State")
-                .setContext("Ots.Demand.OdOptions.OdOptionsItem").setIdAttribute("GtuType");
+        new ParentValidator(editor, XsdPaths.OD_OPTIONS_ITEM_MARKOV_STATE).setContext(XsdPaths.OD_OPTIONS_ITEM)
+                .setIdAttribute("GtuType");
         new AttributesNotEqualValidator(editor, XsdPaths.LINK, "NodeStart", "NodeEnd");
         new AttributesNotEqualValidator(editor, "Ots.Demand.Cell", "Origin", "Destination");
-        new AttributesNotEqualValidator(editor, "Ots.Demand.InjectionGenerator.Arrivals.Arrival", "Origin", "Destination");
-        new RoadLayoutElementValidator(editor, "Ots.Network.Link.LaneOverride", LayoutCoupling.PARENT_IS_LINK,
+        new AttributesNotEqualValidator(editor, XsdPaths.DEMAND_INJECTION_ARRIVAL, "Origin", "Destination");
+        new RoadLayoutElementValidator(editor, XsdPaths.LANE_OVERRIDE, LayoutCoupling.PARENT_IS_LINK,
                 RoadLayoutElementAttribute.LANE);
-        new RoadLayoutElementValidator(editor, "Ots.Network.Link.StripeOverride", LayoutCoupling.PARENT_IS_LINK,
+        new RoadLayoutElementValidator(editor, XsdPaths.STRIPE_OVERRIDE, LayoutCoupling.PARENT_IS_LINK,
                 RoadLayoutElementAttribute.STRIPE);
-        new RoadLayoutElementValidator(editor, "Ots.Network.Link.TrafficLight", LayoutCoupling.PARENT_IS_LINK,
+        new RoadLayoutElementValidator(editor, XsdPaths.TRAFFIC_LIGHT, LayoutCoupling.PARENT_IS_LINK,
                 RoadLayoutElementAttribute.LANE);
         new RoadLayoutElementValidator(editor, "Ots.Demand.Od.Category.Lane", LayoutCoupling.LINK_ATTRIBUTE,
                 RoadLayoutElementAttribute.LANE);
         new RoadLayoutElementValidator(editor, "Ots.Demand.OdOptions.OdOptionsItem.Lane", LayoutCoupling.LINK_ATTRIBUTE,
                 RoadLayoutElementAttribute.LANE);
-        new RoadLayoutElementValidator(editor, "Ots.Demand.Generator", LayoutCoupling.LINK_ATTRIBUTE,
+        new RoadLayoutElementValidator(editor, XsdPaths.GENERATOR, LayoutCoupling.LINK_ATTRIBUTE,
                 RoadLayoutElementAttribute.LANE);
-        new RoadLayoutElementValidator(editor, "Ots.Demand.InjectionGenerator.Arrivals.Arrival", LayoutCoupling.LINK_ATTRIBUTE,
+        new RoadLayoutElementValidator(editor, XsdPaths.DEMAND_INJECTION_ARRIVAL, LayoutCoupling.LINK_ATTRIBUTE,
                 RoadLayoutElementAttribute.LANE);
-        new RoadLayoutElementValidator(editor, "Ots.Demand.Sink", LayoutCoupling.LINK_ATTRIBUTE,
-                RoadLayoutElementAttribute.LANE);
+        new RoadLayoutElementValidator(editor, XsdPaths.SINK, LayoutCoupling.LINK_ATTRIBUTE, RoadLayoutElementAttribute.LANE);
         new RoadLayoutElementValidator(editor, "Ots.Animation.RoadLayout.Lane", LayoutCoupling.LAYOUT_BY_PARENT_ID,
                 RoadLayoutElementAttribute.ID);
         new RoadLayoutElementValidator(editor, "Ots.Animation.RoadLayout.Stripe", LayoutCoupling.LAYOUT_BY_PARENT_ID,

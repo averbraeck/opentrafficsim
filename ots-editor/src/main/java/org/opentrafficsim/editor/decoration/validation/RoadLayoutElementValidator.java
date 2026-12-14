@@ -247,7 +247,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                     return;
                 }
                 XsdTreeNode parent = (XsdTreeNode) content[1];
-                if (parent != null && (parent.getPathString().equals(XsdPaths.ROADLAYOUT)
+                if (parent != null && (parent.getPathString().equals(XsdPaths.LINK_ROADLAYOUT)
                         || parent.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT)))
                 {
                     // parent is layout node, i.e. this node is an element; updates are requested by the rebindables that
@@ -267,7 +267,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
                     return;
                 }
                 XsdTreeNode parent = (XsdTreeNode) content[1];
-                if (parent != null && (parent.getPathString().equals(XsdPaths.ROADLAYOUT)
+                if (parent != null && (parent.getPathString().equals(XsdPaths.LINK_ROADLAYOUT)
                         || parent.getPathString().equals(XsdPaths.DEFINED_ROADLAYOUT)))
                 {
                     // parent is layout node, i.e. this node is an element; updates are requested by the rebindables that

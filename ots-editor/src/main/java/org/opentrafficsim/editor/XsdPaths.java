@@ -53,7 +53,10 @@ public final class XsdPaths
     public static final String POLYLINE_COORDINATE = LINK + ".PolyLine.Coordinate";
 
     /** Road layout path. */
-    public static final String ROADLAYOUT = LINK + ".RoadLayout";
+    public static final String LINK_ROADLAYOUT = LINK + ".RoadLayout";
+
+    /** Defined layout path within a link. */
+    public static final String LINK_DEFINED_LAYOUT = LINK + ".DefinedLayout";
 
     /** Lane override path. */
     public static final String LANE_OVERRIDE = LINK + ".LaneOverride";
@@ -64,11 +67,17 @@ public final class XsdPaths
     /** OD options item path. */
     public static final String OD_OPTIONS_ITEM = "Ots.Demand.OdOptions.OdOptionsItem";
 
+    /** OD options Markov state path. */
+    public static final String OD_OPTIONS_ITEM_MARKOV_STATE = OD_OPTIONS_ITEM + ".Markov.State";
+
     /** Generator path. */
     public static final String GENERATOR = "Ots.Demand.Generator";
 
     /** List generator path. */
     public static final String LIST_GENERATOR = "Ots.Demand.ListGenerator";
+
+    /** Injection generator arrival path. */
+    public static final String DEMAND_INJECTION_ARRIVAL = "Ots.Demand.InjectionGenerator.Arrivals.Arrival";
 
     /** Sink path. */
     public static final String SINK = "Ots.Demand.Sink";

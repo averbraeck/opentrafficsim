@@ -188,9 +188,8 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
         {
             node.addListener(this, XsdTreeNode.ACTIVATION_CHANGED, ReferenceType.WEAK);
         }
-        else if ((node.getPathString().startsWith(XsdPaths.INPUT_PARAMETERS + ".")
-                || node.getPathString().startsWith(XsdPaths.DEFAULT_INPUT_PARAMETERS + "."))
-                && !node.getNodeName().equals("xsd:choice")) // ignore the invisible XsdTreeNode created for an xsd:choice
+        // ignore the invisible XsdTreeNode created for an xsd:choice
+        else if ((isScenarioInputParameter(node) || isDefaultInputParameter(node)) && !node.getNodeName().equals("xsd:choice"))
         {
             node.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
             node.addListener(this, XsdTreeNode.VALUE_CHANGED, ReferenceType.WEAK);
@@ -213,14 +212,14 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
         {
             node.removeListener(this, XsdTreeNode.ACTIVATION_CHANGED);
         }
-        else if (node.getPathString().startsWith(XsdPaths.DEFAULT_INPUT_PARAMETERS + "."))
+        else if (isDefaultInputParameter(node))
         {
             this.defaultParamaters.remove(this.parameterMap.remove(node));
             node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
             node.removeListener(this, XsdTreeNode.VALUE_CHANGED);
             setDirty();
         }
-        else if (node.getPathString().startsWith(XsdPaths.INPUT_PARAMETERS + "."))
+        else if (isScenarioInputParameter(node))
         {
             this.scenarioParameters.forEach((s, list) -> list.remove(this.parameterMap.remove(node)));
             node.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
@@ -256,8 +255,7 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
                     node.getChildren().forEach((child) -> notifyRemoved(child));
                 }
             }
-            else if ((node.getPathString().startsWith(XsdPaths.INPUT_PARAMETERS + ".")
-                    || node.getPathString().startsWith(XsdPaths.DEFAULT_INPUT_PARAMETERS + "."))
+            else if ((isDefaultInputParameter(node) || isScenarioInputParameter(node))
                     && !node.getNodeName().equals("xsd:choice")) // ignore the invisible XsdTreeNode created for an xsd:choice
             {
                 if (activated)
@@ -282,7 +280,7 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
      */
     private void registerParameter(final XsdTreeNode node)
     {
-        if (node.getPathString().startsWith(XsdPaths.DEFAULT_INPUT_PARAMETERS + "."))
+        if (isDefaultInputParameter(node))
         {
             this.defaultParamaters.remove(this.parameterMap.remove(node));
             if (node.isValid())
@@ -295,7 +293,7 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
                 }
             }
         }
-        else if (node.getPathString().startsWith(XsdPaths.INPUT_PARAMETERS + "."))
+        else if (isScenarioInputParameter(node))
         {
             this.scenarioParameters.forEach((s, list) -> list.remove(this.parameterMap.remove(node)));
             if (node.isValid())
@@ -309,6 +307,26 @@ public class EvalWrapper extends AbstractNodeDecoratorRemove implements Supplier
                 }
             }
         }
+    }
+
+    /**
+     * Returns whether the node represents a default input parameter.
+     * @param node node
+     * @return whether the node represents a default input parameter
+     */
+    private boolean isDefaultInputParameter(final XsdTreeNode node)
+    {
+        return node.getPathString().startsWith(XsdPaths.DEFAULT_INPUT_PARAMETERS + ".");
+    }
+
+    /**
+     * Returns whether the node represents a scenario input parameter.
+     * @param node node
+     * @return whether the node represents a scenario input parameter
+     */
+    private boolean isScenarioInputParameter(final XsdTreeNode node)
+    {
+        return node.getPathString().startsWith(XsdPaths.INPUT_PARAMETERS + ".");
     }
 
     /**

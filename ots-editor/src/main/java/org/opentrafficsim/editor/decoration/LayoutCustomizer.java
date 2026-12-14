@@ -48,7 +48,7 @@ public class LayoutCustomizer extends AbstractNodeDecoratorRemove implements Eve
     public void notifyCreated(final XsdTreeNode node)
     {
         if (node.getPathString().equals(XsdPaths.LINK + ".xsd:sequence") && node.getChildCount() > 0
-                && node.getChild(0).getPathString().equals(XsdPaths.LINK + ".DefinedLayout"))
+                && node.getChild(0).getPathString().equals(XsdPaths.LINK_DEFINED_LAYOUT))
         {
             node.addConsumer("Customize", this);
         }
