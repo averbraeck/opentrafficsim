@@ -43,8 +43,8 @@ import org.opentrafficsim.kpi.sampling.filter.FilterDataType;
 
 /**
  * SamplerData is a storage for trajectory data. Adding trajectory groups can only be done by subclasses. This is however not a
- * guaranteed read-only class. Any type can obtain the lane directions and with those the coupled trajectory groups.
- * Trajectories can be added to these trajectory groups. Data can also be added to the trajectories themselves.
+ * guaranteed read-only class. Any type can obtain the lanes and with those the coupled trajectory groups. Trajectories can be
+ * added to these trajectory groups. Data can also be added to the trajectories themselves.
  * <p>
  * Copyright (c) 2020-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/current/license.html">OpenTrafficSim License</a>.
@@ -282,7 +282,7 @@ public class SamplerData<G extends GtuData> extends Table
     /**
      * Iterator over the sampler data. It iterates over lanes, trajectories on a lane, and indices within the trajectory.
      */
-    private class SamplerDataIterator implements Iterator<Row>
+    private final class SamplerDataIterator implements Iterator<Row>
     {
         /** Iterator over the sampled lanes. */
         private Iterator<Entry<LaneData<?>, TrajectoryGroup<G>>> laneIterator =
