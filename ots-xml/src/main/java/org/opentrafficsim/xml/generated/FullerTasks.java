@@ -13,8 +13,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
 
 
 /**
- * Tasks are sources of mental task load that the mental model has to spent
- *         mental capacity on. If capacity is insufficient anticipation is applied.
+ * Tasks are sources of mental task load that the mental model has to spent mental capacity
+ *         on. If capacity is insufficient anticipation is applied.
  * 
  * <p>Java class for FullerTasks complex type</p>.
  * 

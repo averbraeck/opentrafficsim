@@ -13,8 +13,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
 
 
 /**
- * Task demand is assigned to channels. A Markov-chain attention matrix divides
- *         attention over the channels, resulting in different levels of anticipation and perception delay.
+ * Task demand is assigned to channels. A Markov-chain attention matrix divides attention
+ *         over the channels, resulting in different levels of anticipation and perception delay.
  * 
  * <p>Java class for FullerAttentionMatrix complex type</p>.
  * 
@@ -146,8 +146,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
 
         private static final long serialVersionUID = 10102L;
         /**
-         * Dynamically adjusts the model update time depending on
-         *                         maximum channel attention.
+         * Dynamically adjusts the model update time depending on maximum channel
+         *                         attention.
          * 
          */
         @XmlAttribute(name = "UpdateTime")
@@ -155,8 +155,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
         protected BooleanType updateTime;
 
         /**
-         * Dynamically adjusts the model update time depending on
-         *                         maximum channel attention.
+         * Dynamically adjusts the model update time depending on maximum channel
+         *                         attention.
          * 
          * @return
          *     possible object is
@@ -213,9 +213,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
 
         private static final long serialVersionUID = 10102L;
         /**
-         * Boosts attention to accelerate from a queue. This is
-         *                         relevant if behavioral adaptation on the update time is applied. Without this, long update times may
-         *                         result.
+         * Boosts attention to accelerate from a queue. This is relevant if
+         *                         behavioral adaptation on the update time is applied. Without this, long update times may result.
          * 
          */
         @XmlAttribute(name = "FreeAcceleration")
@@ -225,8 +224,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType trafficLights;
         /**
-         * Involves braking lights of the leader in the same lane and
-         *                         indicators towards the current lane of leaders in adjacent lanes.
+         * Involves braking lights of the leader in the same lane and indicators
+         *                         towards the current lane of leaders in adjacent lanes.
          * 
          */
         @XmlAttribute(name = "Signal")
@@ -248,9 +247,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
         protected BooleanType intersection;
 
         /**
-         * Boosts attention to accelerate from a queue. This is
-         *                         relevant if behavioral adaptation on the update time is applied. Without this, long update times may
-         *                         result.
+         * Boosts attention to accelerate from a queue. This is relevant if
+         *                         behavioral adaptation on the update time is applied. Without this, long update times may result.
          * 
          * @return
          *     possible object is
@@ -299,8 +297,8 @@ import org.opentrafficsim.xml.bindings.types.BooleanType;
         }
 
         /**
-         * Involves braking lights of the leader in the same lane and
-         *                         indicators towards the current lane of leaders in adjacent lanes.
+         * Involves braking lights of the leader in the same lane and indicators
+         *                         towards the current lane of leaders in adjacent lanes.
          * 
          * @return
          *     possible object is

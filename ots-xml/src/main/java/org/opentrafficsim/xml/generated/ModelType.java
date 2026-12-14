@@ -100,10 +100,10 @@ import org.opentrafficsim.xml.bindings.types.StringType;
 
     private static final long serialVersionUID = 10102L;
     /**
-     * The default parameters are used to define default values for all GTU
-     *             types in simulation. This only needs to be done if one needs to use a different default value for the GTU types than
-     *             the default value of the parameter. For example if 'a' has a default value of 1.25m/s², but in your simulations
-     *             you want to use 1.37m/s² for all or most GTU types, then this value should be specified here.
+     * The default parameters are used to define default values for all GTU types in
+     *             simulation. This only needs to be done if one needs to use a different default value for the GTU types than the
+     *             default value of the parameter. For example if 'a' has a default value of 1.25m/s², but in your simulations you
+     *             want to use 1.37m/s² for all or most GTU types, then this value should be specified here.
      * 
      */
     @XmlElement(name = "DefaultParameters")
@@ -122,10 +122,10 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     protected String id;
 
     /**
-     * The default parameters are used to define default values for all GTU
-     *             types in simulation. This only needs to be done if one needs to use a different default value for the GTU types than
-     *             the default value of the parameter. For example if 'a' has a default value of 1.25m/s², but in your simulations
-     *             you want to use 1.37m/s² for all or most GTU types, then this value should be specified here.
+     * The default parameters are used to define default values for all GTU types in
+     *             simulation. This only needs to be done if one needs to use a different default value for the GTU types than the
+     *             default value of the parameter. For example if 'a' has a default value of 1.25m/s², but in your simulations you
+     *             want to use 1.37m/s² for all or most GTU types, then this value should be specified here.
      * 
      * @return
      *     possible object is

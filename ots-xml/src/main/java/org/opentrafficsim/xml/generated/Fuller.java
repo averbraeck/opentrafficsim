@@ -52,8 +52,8 @@ import org.opentrafficsim.xml.bindings.types.DoubleType;
     @XmlJavaTypeAdapter(OnOffAdapter.class)
     protected BooleanType temporalAnticipation;
     /**
-     * Fraction of drivers with overestimation of distances and speed differences
-     *           to surrounding vehicles. The others have underestimation.
+     * Fraction of drivers with overestimation of distances and speed differences to
+     *           surrounding vehicles. The others have underestimation.
      * 
      */
     @XmlAttribute(name = "FractionOverestimation")
@@ -86,8 +86,8 @@ import org.opentrafficsim.xml.bindings.types.DoubleType;
     }
 
     /**
-     * Fraction of drivers with overestimation of distances and speed differences
-     *           to surrounding vehicles. The others have underestimation.
+     * Fraction of drivers with overestimation of distances and speed differences to
+     *           surrounding vehicles. The others have underestimation.
      * 
      * @return
      *     possible object is

@@ -77,7 +77,7 @@ import nl.tudelft.simulation.dsol.experiment.StreamInformation;
  */
 public final class ModelParser
 {
-    /** */
+    /** Constructor. */
     private ModelParser()
     {
         // static class
@@ -553,6 +553,7 @@ public final class ModelParser
         VoluntaryIncentives vi = gtuTypeModel.getVoluntaryIncentives();
         setForModel(lmrsFactory, vi.getSpeed(), Setting.INCENTIVE_SPEED_WITH_COURTESY, gtuType, eval);
         setForModel(lmrsFactory, vi.getKeep(), Setting.INCENTIVE_KEEP, gtuType, eval);
+        setForModel(lmrsFactory, vi.getRouteCourtesy(), Setting.INCENTIVE_ROUTE_COURTESY, gtuType, eval);
         setForModel(lmrsFactory, vi.getCourtesy(), Setting.INCENTIVE_COURTESY, gtuType, eval);
         setForModel(lmrsFactory, vi.getQueue(), Setting.INCENTIVE_QUEUE, gtuType, eval);
         setForModel(lmrsFactory, vi.getStayOnSlowLanes(), Setting.INCENTIVE_STAY_ON_SLOW_LANES, gtuType, eval);

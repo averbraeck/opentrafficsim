@@ -13,8 +13,7 @@ import org.opentrafficsim.xml.bindings.types.StringType;
 
 
 /**
- * Task demand from tasks is added and counteracted with an overall
- *         anticipation reliance.
+ * Task demand from tasks is added and counteracted with an overall anticipation reliance.
  * 
  * <p>Java class for FullerAnticipationReliance complex type</p>.
  * 

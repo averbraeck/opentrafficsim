@@ -152,17 +152,17 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
 
     private static final long serialVersionUID = 10102L;
     /**
-     * Class: category by class name, should have LanePerception as
-     *             constructor parameter, and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop:
-     *             perceive bus stops for scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights.
-     *             Neighbors: surrounding GTUs. Traffic: speed and density on lanes.
+     * Class: category by class name, should have LanePerception as constructor parameter,
+     *             and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop: perceive bus stops for
+     *             scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights. Neighbors: surrounding
+     *             GTUs. Traffic: speed and density on lanes.
      * 
      */
     @XmlElement(name = "Categories")
     protected PerceptionType.Categories categories;
     /**
-     * Wrap: perfect perception. Perceived: imperfect (delayed) perception with
-     *             estimation and anticipation.
+     * Wrap: perfect perception. Perceived: imperfect (delayed) perception with estimation
+     *             and anticipation.
      * 
      */
     @XmlElement(name = "HeadwayGtuType")
@@ -171,10 +171,10 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
     protected PerceptionType.Mental mental;
 
     /**
-     * Class: category by class name, should have LanePerception as
-     *             constructor parameter, and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop:
-     *             perceive bus stops for scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights.
-     *             Neighbors: surrounding GTUs. Traffic: speed and density on lanes.
+     * Class: category by class name, should have LanePerception as constructor parameter,
+     *             and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop: perceive bus stops for
+     *             scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights. Neighbors: surrounding
+     *             GTUs. Traffic: speed and density on lanes.
      * 
      * @return
      *     possible object is
@@ -199,8 +199,8 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
     }
 
     /**
-     * Wrap: perfect perception. Perceived: imperfect (delayed) perception with
-     *             estimation and anticipation.
+     * Wrap: perfect perception. Perceived: imperfect (delayed) perception with estimation
+     *             and anticipation.
      * 
      * @return
      *     possible object is
@@ -616,24 +616,22 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
 
             private static final long serialVersionUID = 10102L;
             /**
-             * Estimation entails perfect (NONE) or under- or
-             *                         overestimation
+             * Estimation entails perfect (NONE) or under- or overestimation
              *                         (UNDERESTIMATION, OVERESTIMATION) of the delayed speed and headway.
              * 
              */
             @XmlElement(name = "Estimation", required = true)
             protected String estimation;
             /**
-             * Anticipation entails NONE, CONSTANTSPEED or
-             *                         CONSTANT_ACCELERATION, where the latter two anticipate to compensate the delay.
+             * Anticipation entails NONE, CONSTANTSPEED or CONSTANT_ACCELERATION, where
+             *                         the latter two anticipate to compensate the delay.
              * 
              */
             @XmlElement(name = "Anticipation", required = true)
             protected String anticipation;
 
             /**
-             * Estimation entails perfect (NONE) or under- or
-             *                         overestimation
+             * Estimation entails perfect (NONE) or under- or overestimation
              *                         (UNDERESTIMATION, OVERESTIMATION) of the delayed speed and headway.
              * 
              * @return
@@ -659,8 +657,8 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
             }
 
             /**
-             * Anticipation entails NONE, CONSTANTSPEED or
-             *                         CONSTANT_ACCELERATION, where the latter two anticipate to compensate the delay.
+             * Anticipation entails NONE, CONSTANTSPEED or CONSTANT_ACCELERATION, where
+             *                         the latter two anticipate to compensate the delay.
              * 
              * @return
              *     possible object is
@@ -843,17 +841,17 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
             @XmlJavaTypeAdapter(ClassAdapter.class)
             protected List<ClassType> task;
             /**
-             * Implementations of BehavioralAdaptation with constructor
-             *                         without input (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters
-             *                         for situational awareness and reaction time. HEADWAY: increases the headway with high task demand.
-             *                         SPEED: decreases speed with high task demand.
+             * Implementations of BehavioralAdaptation with constructor without input
+             *                         (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters for situational
+             *                         awareness and reaction time. HEADWAY: increases the headway with high task demand. SPEED: decreases
+             *                         speed with high task demand.
              * 
              */
             @XmlElement(name = "BehavioralAdaptations")
             protected PerceptionType.Mental.Fuller.BehavioralAdaptations behavioralAdaptations;
             /**
-             * SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE:
-             *                         rely on anticipation to reduce task demand of secondary task(s).
+             * SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE: rely on
+             *                         anticipation to reduce task demand of secondary task(s).
              * 
              */
             @XmlElement(name = "TaskManager")
@@ -894,10 +892,10 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
             }
 
             /**
-             * Implementations of BehavioralAdaptation with constructor
-             *                         without input (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters
-             *                         for situational awareness and reaction time. HEADWAY: increases the headway with high task demand.
-             *                         SPEED: decreases speed with high task demand.
+             * Implementations of BehavioralAdaptation with constructor without input
+             *                         (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters for situational
+             *                         awareness and reaction time. HEADWAY: increases the headway with high task demand. SPEED: decreases
+             *                         speed with high task demand.
              * 
              * @return
              *     possible object is
@@ -922,8 +920,8 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
             }
 
             /**
-             * SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE:
-             *                         rely on anticipation to reduce task demand of secondary task(s).
+             * SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE: rely on
+             *                         anticipation to reduce task demand of secondary task(s).
              * 
              * @return
              *     possible object is

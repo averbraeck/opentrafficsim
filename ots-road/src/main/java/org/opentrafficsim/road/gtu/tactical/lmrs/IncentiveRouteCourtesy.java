@@ -117,6 +117,12 @@ public class IncentiveRouteCourtesy implements VoluntaryIncentive, EventListener
         }
     }
 
+    @Override
+    public String toString()
+    {
+        return "IncentiveRouteCourtesy";
+    }
+
     /**
      * Opportunity for route related lane changes.
      * @author Wouter Schakel

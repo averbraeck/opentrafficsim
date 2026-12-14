@@ -26,10 +26,10 @@
 
       <xsd:element name="DefaultParameters" type="ots:ModelParameters" minOccurs="0">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en">The default parameters are used to define default values for all GTU
-            types in simulation. This only needs to be done if one needs to use a different default value for the GTU types than
-            the default value of the parameter. For example if 'a' has a default value of 1.25m/s&#178;, but in your simulations
-            you want to use 1.37m/s&#178; for all or most GTU types, then this value should be specified here.
+          <xsd:documentation xml:lang="en">The default parameters are used to define default values for all GTU types in
+            simulation. This only needs to be done if one needs to use a different default value for the GTU types than the
+            default value of the parameter. For example if 'a' has a default value of 1.25m/s&#178;, but in your simulations you
+            want to use 1.37m/s&#178; for all or most GTU types, then this value should be specified here.
           </xsd:documentation>
         </xsd:annotation>
       </xsd:element>
@@ -283,9 +283,9 @@
           </xsd:sequence>
           <xsd:attribute name="Expression">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Expression with a local context. Use 'first' and 'then' to refer to
-                the two base parameter values. The expression result will become the value for 'then'. Argument 'first' may be
-                empty. For example "then + 0.2*first" increases the 'then' value by 20% of 'first'.
+              <xsd:documentation xml:lang="en">Expression with a local context. Use 'first' and 'then' to refer to the two base
+                parameter values. The expression result will become the value for 'then'. Argument 'first' may be empty. For
+                example "then + 0.2*first" increases the 'then' value by 20% of 'first'.
               </xsd:documentation>
             </xsd:annotation>
             <xsd:simpleType>
@@ -316,15 +316,15 @@
   <!-- LMRS model settings for default model definitions. For GTU type models only attribute GtuType is added. -->
   <xsd:complexType name="LmrsModel">
     <xsd:annotation>
-      <xsd:documentation xml:lang="en">The default model holds the default settings that might be individually
-        overruled by models specified for a GTU type.
+      <xsd:documentation xml:lang="en">The default model holds the default settings that might be individually overruled by
+        models specified for a GTU type.
       </xsd:documentation>
     </xsd:annotation>
     <xsd:sequence>
       <xsd:element name="MandatoryIncentives">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en">Mandatory lane change incentives that increasingly overrule incongruent
-            voluntary lane change incentives as the mandatory lane change desire increases.
+          <xsd:documentation xml:lang="en">Mandatory lane change incentives that increasingly overrule incongruent voluntary
+            lane change incentives as the mandatory lane change desire increases.
           </xsd:documentation>
         </xsd:annotation>
         <xsd:complexType>
@@ -339,8 +339,7 @@
           </xsd:attribute>
           <xsd:attribute name="GetInLane" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers change to the lane for their route once traffic there
-                is slow.
+              <xsd:documentation xml:lang="en">Makes drivers change to the lane for their route once traffic there is slow.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>off</ots:defaultValue>
@@ -351,15 +350,14 @@
       </xsd:element>
       <xsd:element name="VoluntaryIncentives">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en">Voluntary lane change incentives determine lane change desire up to the
-            level that mandatory lane change desire is not active.
+          <xsd:documentation xml:lang="en">Voluntary lane change incentives determine lane change desire up to the level that
+            mandatory lane change desire is not active.
           </xsd:documentation>
         </xsd:annotation>
         <xsd:complexType>
           <xsd:attribute name="Speed" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers change lane to maintain or achieve their desired
-                speed.
+              <xsd:documentation xml:lang="en">Makes drivers change lane to maintain or achieve their desired speed.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>on</ots:defaultValue>
@@ -375,10 +373,19 @@
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>
+          <xsd:attribute name="RouteCourtesy" type="ots:OnOff" use="optional">
+            <xsd:annotation>
+              <xsd:documentation xml:lang="en">Makes drivers change to the lane favorable for their route at the start of an
+                on-ramp or weaving section.
+              </xsd:documentation>
+              <xsd:appinfo>
+                <ots:defaultValue>on</ots:defaultValue>
+              </xsd:appinfo>
+            </xsd:annotation>
+          </xsd:attribute>
           <xsd:attribute name="Courtesy" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers change lane to make space for a lane change of someone
-                else.
+              <xsd:documentation xml:lang="en">Makes drivers change lane to make space for a lane change of someone else.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>off</ots:defaultValue>
@@ -403,22 +410,12 @@
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>
-          <!--xsd:attribute name="EarlyMerge" type="ots:OnOff" use="optional">
-            <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers change to the lane favorable for their route at the
-                start of an on-ramp or weaving section.
-              </xsd:documentation>
-              <xsd:appinfo>
-                <ots:defaultValue>off</ots:defaultValue>
-              </xsd:appinfo>
-            </xsd:annotation>
-          </xsd:attribute-->
         </xsd:complexType>
       </xsd:element>
       <xsd:element name="AccelerationIncentives">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en">Reasons that make drivers decelerate beyond regular car-following or
-            keeping to their desired speed.
+          <xsd:documentation xml:lang="en">Reasons that make drivers decelerate beyond regular car-following or keeping to their
+            desired speed.
           </xsd:documentation>
         </xsd:annotation>
         <xsd:complexType>
@@ -450,8 +447,8 @@
           </xsd:attribute>
           <xsd:attribute name="NoSlowLaneOvertake" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers apply limited deceleration to attempt not to overtake
-                vehicles in the faster lane.
+              <xsd:documentation xml:lang="en">Makes drivers apply limited deceleration to attempt not to overtake vehicles in
+                the faster lane.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>off</ots:defaultValue>
@@ -471,14 +468,14 @@
               <xsd:documentation xml:lang="en">Makes drivers assert social pressure on (potential) leaders.
               </xsd:documentation>
               <xsd:appinfo>
-                <ots:defaultValue>false</ots:defaultValue>
+                <ots:defaultValue>off</ots:defaultValue>
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>
           <xsd:attribute name="Tailgating" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers reduce their headway as an indication that they want
-                to drive faster. This can be by a small or a large amount.
+              <xsd:documentation xml:lang="en">Makes drivers reduce their headway as an indication that they want to drive
+                faster. This can be by a small or a large amount.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>on</ots:defaultValue>
@@ -487,8 +484,8 @@
           </xsd:attribute>
           <xsd:attribute name="LaneChanges" type="ots:OnOff" use="optional">
             <xsd:annotation>
-              <xsd:documentation xml:lang="en">Makes drivers change lane to the slower lane for faster drivers,
-                when possible, or delays a lane change to the faster lane.
+              <xsd:documentation xml:lang="en">Makes drivers change lane to the slower lane for faster drivers, when possible,
+                or delays a lane change to the faster lane.
               </xsd:documentation>
               <xsd:appinfo>
                 <ots:defaultValue>on</ots:defaultValue>
@@ -519,8 +516,8 @@
     </xsd:sequence>
     <xsd:attribute name="CarFollowingModel" use="optional">
       <xsd:annotation>
-        <xsd:documentation xml:lang="en">IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of
-          free and car-following acceleration.
+        <xsd:documentation xml:lang="en">IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of free and
+          car-following acceleration.
         </xsd:documentation>
         <xsd:appinfo>
           <ots:defaultValue>IDM+</ots:defaultValue>
@@ -539,9 +536,9 @@
     </xsd:attribute>
     <xsd:attribute name="Synchronization" use="optional">
       <xsd:annotation>
-        <xsd:documentation xml:lang="en">PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first
-          leader in target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of
-          adjacent gap or creep.
+        <xsd:documentation xml:lang="en">PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first leader in
+          target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of adjacent gap or
+          creep.
         </xsd:documentation>
         <xsd:appinfo>
           <ots:defaultValue>PASSIVE</ots:defaultValue>
@@ -562,8 +559,8 @@
     </xsd:attribute>
     <xsd:attribute name="Cooperation" use="optional">
       <xsd:annotation>
-        <xsd:documentation xml:lang="en">NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow
-          potential lane changer or creep.
+        <xsd:documentation xml:lang="en">NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow potential
+          lane changer or creep.
         </xsd:documentation>
         <xsd:appinfo>
           <ots:defaultValue>PASSIVE</ots:defaultValue>
@@ -604,8 +601,8 @@
     </xsd:attribute>
     <xsd:attribute name="Relaxation" use="optional">
       <xsd:annotation>
-        <xsd:documentation xml:lang="en">LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T
-          between 0 and Tmax and relaxed speed difference sensitivity.
+        <xsd:documentation xml:lang="en">LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T between 0 and
+          Tmax and relaxed speed difference sensitivity.
         </xsd:documentation>
         <xsd:appinfo>
           <ots:defaultValue>DYNAMIC</ots:defaultValue>
@@ -650,8 +647,8 @@
     </xsd:attribute>
     <xsd:attribute name="FractionOverestimation" type="ots:DoubleUnitInterval" use="optional">
       <xsd:annotation>
-        <xsd:documentation xml:lang="en">Fraction of drivers with overestimation of distances and speed differences
-          to surrounding vehicles. The others have underestimation.
+        <xsd:documentation xml:lang="en">Fraction of drivers with overestimation of distances and speed differences to
+          surrounding vehicles. The others have underestimation.
         </xsd:documentation>
         <xsd:appinfo>
           <ots:defaultValue>1.0</ots:defaultValue>
@@ -662,8 +659,8 @@
 
   <xsd:complexType name="FullerTasks">
     <xsd:annotation>
-      <xsd:documentation xml:lang="en">Tasks are sources of mental task load that the mental model has to spent
-        mental capacity on. If capacity is insufficient anticipation is applied.
+      <xsd:documentation xml:lang="en">Tasks are sources of mental task load that the mental model has to spent mental capacity
+        on. If capacity is insufficient anticipation is applied.
       </xsd:documentation>
     </xsd:annotation>
     <xsd:attribute name="CarFollowing" type="ots:OnOff" use="optional">
@@ -772,8 +769,7 @@
   <!-- Anticipation Reliance (AR) Fuller -->
   <xsd:complexType name="FullerAnticipationReliance">
     <xsd:annotation>
-      <xsd:documentation xml:lang="en">Task demand from tasks is added and counteracted with an overall
-        anticipation reliance.
+      <xsd:documentation xml:lang="en">Task demand from tasks is added and counteracted with an overall anticipation reliance.
       </xsd:documentation>
     </xsd:annotation>
     <xsd:complexContent>
@@ -811,8 +807,8 @@
   <!-- Attention matrix Fuller -->
   <xsd:complexType name="FullerAttentionMatrix">
     <xsd:annotation>
-      <xsd:documentation xml:lang="en">Task demand is assigned to channels. A Markov-chain attention matrix divides
-        attention over the channels, resulting in different levels of anticipation and perception delay.
+      <xsd:documentation xml:lang="en">Task demand is assigned to channels. A Markov-chain attention matrix divides attention
+        over the channels, resulting in different levels of anticipation and perception delay.
       </xsd:documentation>
     </xsd:annotation>
     <xsd:complexContent>
@@ -824,9 +820,8 @@
                 <xsd:extension base="ots:FullerTasks">
                   <xsd:attribute name="FreeAcceleration" type="ots:OnOff" use="optional">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">Boosts attention to accelerate from a queue. This is
-                        relevant if behavioral adaptation on the update time is applied. Without this, long update times may
-                        result.
+                      <xsd:documentation xml:lang="en">Boosts attention to accelerate from a queue. This is relevant if
+                        behavioral adaptation on the update time is applied. Without this, long update times may result.
                       </xsd:documentation>
                       <xsd:appinfo>
                         <ots:defaultValue>off</ots:defaultValue>
@@ -842,8 +837,8 @@
                   </xsd:attribute>
                   <xsd:attribute name="Signal" type="ots:OnOff" use="optional">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">Involves braking lights of the leader in the same lane and
-                        indicators towards the current lane of leaders in adjacent lanes.
+                      <xsd:documentation xml:lang="en">Involves braking lights of the leader in the same lane and indicators
+                        towards the current lane of leaders in adjacent lanes.
                       </xsd:documentation>
                       <xsd:appinfo>
                         <ots:defaultValue>on</ots:defaultValue>
@@ -877,8 +872,8 @@
                 <xsd:extension base="ots:FullerBehavioralAdaptations">
                   <xsd:attribute name="UpdateTime" type="ots:OnOff" use="optional">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">Dynamically adjusts the model update time depending on
-                        maximum channel attention.
+                      <xsd:documentation xml:lang="en">Dynamically adjusts the model update time depending on maximum channel
+                        attention.
                       </xsd:documentation>
                       <xsd:appinfo>
                         <ots:defaultValue>off</ots:defaultValue>
@@ -900,10 +895,10 @@
 
       <xsd:element name="Categories" minOccurs="0">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en"> Class: category by class name, should have LanePerception as
-            constructor parameter, and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop:
-            perceive bus stops for scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights.
-            Neighbors: surrounding GTUs. Traffic: speed and density on lanes.
+          <xsd:documentation xml:lang="en"> Class: category by class name, should have LanePerception as constructor parameter,
+            and optionally a second HeadwayGtuType parameter. Ego: perception of own vehicle. BusStop: perceive bus stops for
+            scheduled busses. Infrastructure: infrastructure. Intersection: conflicts and traffic lights. Neighbors: surrounding
+            GTUs. Traffic: speed and density on lanes.
           </xsd:documentation>
         </xsd:annotation>
         <xsd:complexType>
@@ -920,8 +915,8 @@
 
       <xsd:element name="HeadwayGtuType" minOccurs="0">
         <xsd:annotation>
-          <xsd:documentation xml:lang="en">Wrap: perfect perception. Perceived: imperfect (delayed) perception with
-            estimation and anticipation.
+          <xsd:documentation xml:lang="en">Wrap: perfect perception. Perceived: imperfect (delayed) perception with estimation
+            and anticipation.
           </xsd:documentation>
         </xsd:annotation>
         <xsd:complexType>
@@ -932,8 +927,7 @@
                 <xsd:sequence>
                   <xsd:element name="Estimation">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">Estimation entails perfect (NONE) or under- or
-                        overestimation
+                      <xsd:documentation xml:lang="en">Estimation entails perfect (NONE) or under- or overestimation
                         (UNDERESTIMATION, OVERESTIMATION) of the delayed speed and headway.
                       </xsd:documentation>
                     </xsd:annotation>
@@ -951,8 +945,8 @@
                   </xsd:element>
                   <xsd:element name="Anticipation">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">Anticipation entails NONE, CONSTANTSPEED or
-                        CONSTANT_ACCELERATION, where the latter two anticipate to compensate the delay.
+                      <xsd:documentation xml:lang="en">Anticipation entails NONE, CONSTANTSPEED or CONSTANT_ACCELERATION, where
+                        the latter two anticipate to compensate the delay.
                       </xsd:documentation>
                     </xsd:annotation>
                     <xsd:simpleType>
@@ -990,10 +984,10 @@
                   </xsd:element>
                   <xsd:element name="BehavioralAdaptations" minOccurs="0" maxOccurs="1">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en"> Implementations of BehavioralAdaptation with constructor
-                        without input (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters
-                        for situational awareness and reaction time. HEADWAY: increases the headway with high task demand.
-                        SPEED: decreases speed with high task demand.
+                      <xsd:documentation xml:lang="en"> Implementations of BehavioralAdaptation with constructor without input
+                        (value CLASS, with CLASS attribute), or a default. SITUATIONALAWARENESS: sets parameters for situational
+                        awareness and reaction time. HEADWAY: increases the headway with high task demand. SPEED: decreases
+                        speed with high task demand.
                       </xsd:documentation>
                     </xsd:annotation>
                     <xsd:complexType>
@@ -1006,8 +1000,8 @@
                   </xsd:element>
                   <xsd:element name="TaskManager" minOccurs="0">
                     <xsd:annotation>
-                      <xsd:documentation xml:lang="en">SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE:
-                        rely on anticipation to reduce task demand of secondary task(s).
+                      <xsd:documentation xml:lang="en">SUMMATIVE: add task demand of tasks. ANTICIPATION_RELIANCE: rely on
+                        anticipation to reduce task demand of secondary task(s).
                       </xsd:documentation>
                     </xsd:annotation>
                     <xsd:simpleType>

@@ -24,8 +24,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
 
 
 /**
- * The default model holds the default settings that might be individually
- *         overruled by models specified for a GTU type.
+ * The default model holds the default settings that might be individually overruled by
+ *         models specified for a GTU type.
  * 
  * <p>Java class for LmrsModel complex type</p>.
  * 
@@ -52,6 +52,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
  *               <restriction base="{http://www.w3.org/2001/XMLSchema}anyType">
  *                 <attribute name="Speed" type="{http://www.opentrafficsim.org/ots}OnOff" />
  *                 <attribute name="Keep" type="{http://www.opentrafficsim.org/ots}OnOff" />
+ *                 <attribute name="RouteCourtesy" type="{http://www.opentrafficsim.org/ots}OnOff" />
  *                 <attribute name="Courtesy" type="{http://www.opentrafficsim.org/ots}OnOff" />
  *                 <attribute name="Queue" type="{http://www.opentrafficsim.org/ots}OnOff" />
  *                 <attribute name="StayOnSlowLanes" type="{http://www.opentrafficsim.org/ots}OnOff" />
@@ -187,22 +188,22 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
 
     private static final long serialVersionUID = 10102L;
     /**
-     * Mandatory lane change incentives that increasingly overrule incongruent
-     *             voluntary lane change incentives as the mandatory lane change desire increases.
+     * Mandatory lane change incentives that increasingly overrule incongruent voluntary
+     *             lane change incentives as the mandatory lane change desire increases.
      * 
      */
     @XmlElement(name = "MandatoryIncentives", required = true)
     protected LmrsModel.MandatoryIncentives mandatoryIncentives;
     /**
-     * Voluntary lane change incentives determine lane change desire up to the
-     *             level that mandatory lane change desire is not active.
+     * Voluntary lane change incentives determine lane change desire up to the level that
+     *             mandatory lane change desire is not active.
      * 
      */
     @XmlElement(name = "VoluntaryIncentives", required = true)
     protected LmrsModel.VoluntaryIncentives voluntaryIncentives;
     /**
-     * Reasons that make drivers decelerate beyond regular car-following or
-     *             keeping to their desired speed.
+     * Reasons that make drivers decelerate beyond regular car-following or keeping to their
+     *             desired speed.
      * 
      */
     @XmlElement(name = "AccelerationIncentives", required = true)
@@ -216,25 +217,25 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     @XmlElement(name = "Perception", required = true)
     protected LmrsModel.Perception perception;
     /**
-     * IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of
-     *           free and car-following acceleration.
+     * IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of free and
+     *           car-following acceleration.
      * 
      */
     @XmlAttribute(name = "CarFollowingModel")
     @XmlJavaTypeAdapter(CarFollowingModelAdapter.class)
     protected CarFollowingModelType carFollowingModel;
     /**
-     * PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first
-     *           leader in target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of
-     *           adjacent gap or creep.
+     * PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first leader in
+     *           target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of adjacent gap or
+     *           creep.
      * 
      */
     @XmlAttribute(name = "Synchronization")
     @XmlJavaTypeAdapter(SynchronizationAdapter.class)
     protected SynchronizationType synchronization;
     /**
-     * NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow
-     *           potential lane changer or creep.
+     * NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow potential
+     *           lane changer or creep.
      * 
      */
     @XmlAttribute(name = "Cooperation")
@@ -249,8 +250,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     @XmlJavaTypeAdapter(GapAcceptanceAdapter.class)
     protected GapAcceptanceType gapAcceptance;
     /**
-     * LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T
-     *           between 0 and Tmax and relaxed speed difference sensitivity.
+     * LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T between 0 and
+     *           Tmax and relaxed speed difference sensitivity.
      * 
      */
     @XmlAttribute(name = "Relaxation")
@@ -258,8 +259,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     protected RelaxationType relaxation;
 
     /**
-     * Mandatory lane change incentives that increasingly overrule incongruent
-     *             voluntary lane change incentives as the mandatory lane change desire increases.
+     * Mandatory lane change incentives that increasingly overrule incongruent voluntary
+     *             lane change incentives as the mandatory lane change desire increases.
      * 
      * @return
      *     possible object is
@@ -284,8 +285,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * Voluntary lane change incentives determine lane change desire up to the
-     *             level that mandatory lane change desire is not active.
+     * Voluntary lane change incentives determine lane change desire up to the level that
+     *             mandatory lane change desire is not active.
      * 
      * @return
      *     possible object is
@@ -310,8 +311,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * Reasons that make drivers decelerate beyond regular car-following or
-     *             keeping to their desired speed.
+     * Reasons that make drivers decelerate beyond regular car-following or keeping to their
+     *             desired speed.
      * 
      * @return
      *     possible object is
@@ -385,8 +386,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of
-     *           free and car-following acceleration.
+     * IDM: Intelligent Driver Model. IDM+: adaptation of IDM with maximum of free and
+     *           car-following acceleration.
      * 
      * @return
      *     possible object is
@@ -411,9 +412,9 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first
-     *           leader in target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of
-     *           adjacent gap or creep.
+     * PASSIVE: follow first leader in target lane. PASSIVE_MOVING: follow first leader in
+     *           target lane or creep. ALIGN_GAP: align to middle of adjacent gap. ALIGN_GAP_MOVING: align to middle of adjacent gap or
+     *           creep.
      * 
      * @return
      *     possible object is
@@ -438,8 +439,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow
-     *           potential lane changer or creep.
+     * NONE: none. PASSIVE: follow potential lane changer. PASSIVE_MOVING: follow potential
+     *           lane changer or creep.
      * 
      * @return
      *     possible object is
@@ -490,8 +491,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
     }
 
     /**
-     * LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T
-     *           between 0 and Tmax and relaxed speed difference sensitivity.
+     * LMRS: T between Tmin and Tmax. STATIC: T between 0 and Tmax. DYNAMIC: T between 0 and
+     *           Tmax and relaxed speed difference sensitivity.
      * 
      * @return
      *     possible object is
@@ -565,8 +566,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType conflicts;
         /**
-         * Makes drivers apply limited deceleration to attempt not to overtake
-         *                 vehicles in the faster lane.
+         * Makes drivers apply limited deceleration to attempt not to overtake vehicles in
+         *                 the faster lane.
          * 
          */
         @XmlAttribute(name = "NoSlowLaneOvertake")
@@ -649,8 +650,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         }
 
         /**
-         * Makes drivers apply limited deceleration to attempt not to overtake
-         *                 vehicles in the faster lane.
+         * Makes drivers apply limited deceleration to attempt not to overtake vehicles in
+         *                 the faster lane.
          * 
          * @return
          *     possible object is
@@ -710,8 +711,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType route;
         /**
-         * Makes drivers change to the lane for their route once traffic there
-         *                 is slow.
+         * Makes drivers change to the lane for their route once traffic there is slow.
          * 
          */
         @XmlAttribute(name = "GetInLane")
@@ -744,8 +744,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         }
 
         /**
-         * Makes drivers change to the lane for their route once traffic there
-         *                 is slow.
+         * Makes drivers change to the lane for their route once traffic there is slow.
          * 
          * @return
          *     possible object is
@@ -949,16 +948,16 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType socialPressure;
         /**
-         * Makes drivers reduce their headway as an indication that they want
-         *                 to drive faster. This can be by a small or a large amount.
+         * Makes drivers reduce their headway as an indication that they want to drive
+         *                 faster. This can be by a small or a large amount.
          * 
          */
         @XmlAttribute(name = "Tailgating")
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType tailgating;
         /**
-         * Makes drivers change lane to the slower lane for faster drivers,
-         *                 when possible, or delays a lane change to the faster lane.
+         * Makes drivers change lane to the slower lane for faster drivers, when possible,
+         *                 or delays a lane change to the faster lane.
          * 
          */
         @XmlAttribute(name = "LaneChanges")
@@ -998,8 +997,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         }
 
         /**
-         * Makes drivers reduce their headway as an indication that they want
-         *                 to drive faster. This can be by a small or a large amount.
+         * Makes drivers reduce their headway as an indication that they want to drive
+         *                 faster. This can be by a small or a large amount.
          * 
          * @return
          *     possible object is
@@ -1024,8 +1023,8 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         }
 
         /**
-         * Makes drivers change lane to the slower lane for faster drivers,
-         *                 when possible, or delays a lane change to the faster lane.
+         * Makes drivers change lane to the slower lane for faster drivers, when possible,
+         *                 or delays a lane change to the faster lane.
          * 
          * @return
          *     possible object is
@@ -1088,6 +1087,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
      *     <restriction base="{http://www.w3.org/2001/XMLSchema}anyType">
      *       <attribute name="Speed" type="{http://www.opentrafficsim.org/ots}OnOff" />
      *       <attribute name="Keep" type="{http://www.opentrafficsim.org/ots}OnOff" />
+     *       <attribute name="RouteCourtesy" type="{http://www.opentrafficsim.org/ots}OnOff" />
      *       <attribute name="Courtesy" type="{http://www.opentrafficsim.org/ots}OnOff" />
      *       <attribute name="Queue" type="{http://www.opentrafficsim.org/ots}OnOff" />
      *       <attribute name="StayOnSlowLanes" type="{http://www.opentrafficsim.org/ots}OnOff" />
@@ -1106,8 +1106,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
 
         private static final long serialVersionUID = 10102L;
         /**
-         * Makes drivers change lane to maintain or achieve their desired
-         *                 speed.
+         * Makes drivers change lane to maintain or achieve their desired speed.
          * 
          */
         @XmlAttribute(name = "Speed")
@@ -1121,8 +1120,15 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         @XmlJavaTypeAdapter(OnOffAdapter.class)
         protected BooleanType keep;
         /**
-         * Makes drivers change lane to make space for a lane change of someone
-         *                 else.
+         * Makes drivers change to the lane favorable for their route at the start of an
+         *                 on-ramp or weaving section.
+         * 
+         */
+        @XmlAttribute(name = "RouteCourtesy")
+        @XmlJavaTypeAdapter(OnOffAdapter.class)
+        protected BooleanType routeCourtesy;
+        /**
+         * Makes drivers change lane to make space for a lane change of someone else.
          * 
          */
         @XmlAttribute(name = "Courtesy")
@@ -1144,8 +1150,7 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         protected BooleanType stayOnSlowLanes;
 
         /**
-         * Makes drivers change lane to maintain or achieve their desired
-         *                 speed.
+         * Makes drivers change lane to maintain or achieve their desired speed.
          * 
          * @return
          *     possible object is
@@ -1195,8 +1200,33 @@ import org.opentrafficsim.xml.bindings.types.SynchronizationType;
         }
 
         /**
-         * Makes drivers change lane to make space for a lane change of someone
-         *                 else.
+         * Makes drivers change to the lane favorable for their route at the start of an
+         *                 on-ramp or weaving section.
+         * 
+         * @return
+         *     possible object is
+         *     {@link String }
+         *     
+         */
+        public BooleanType getRouteCourtesy() {
+            return routeCourtesy;
+        }
+
+        /**
+         * Sets the value of the routeCourtesy property.
+         * 
+         * @param value
+         *     allowed object is
+         *     {@link String }
+         *     
+         * @see #getRouteCourtesy()
+         */
+        public void setRouteCourtesy(BooleanType value) {
+            this.routeCourtesy = value;
+        }
+
+        /**
+         * Makes drivers change lane to make space for a lane change of someone else.
          * 
          * @return
          *     possible object is
