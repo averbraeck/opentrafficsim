@@ -80,18 +80,20 @@ public class IncentiveRouteCourtesy implements VoluntaryIncentive, EventListener
         else
         {
             // no desire to leave current lane, but there can be negative desire to leave adjacent lane
-            SortedSet<LaneChangeInfo> leftLcInfo = infra.getCourtesyLaneChangeInfo(RelativeLane.LEFT);
+            SortedSet<LaneChangeInfo> leftLcInfo = infra.getCrossSection().contains(RelativeLane.LEFT)
+                    ? infra.getCourtesyLaneChangeInfo(RelativeLane.LEFT) : null;
             double dLeft = 0.0;
-            if (!leftLcInfo.isEmpty())
+            if (leftLcInfo != null && !leftLcInfo.isEmpty())
             {
                 LaneChangeInfo left = leftLcInfo.first();
                 dLeft = -IncentiveRoute.getDesireToLeave(x0, t0, left.remainingDistance(), left.numberOfLaneChanges(),
                         context.getSpeed());
             }
 
-            SortedSet<LaneChangeInfo> rightLcInfo = infra.getCourtesyLaneChangeInfo(RelativeLane.RIGHT);
+            SortedSet<LaneChangeInfo> rightLcInfo = infra.getCrossSection().contains(RelativeLane.RIGHT)
+                    ? infra.getCourtesyLaneChangeInfo(RelativeLane.RIGHT) : null;
             double dRight = 0.0;
-            if (!rightLcInfo.isEmpty())
+            if (rightLcInfo != null && !rightLcInfo.isEmpty())
             {
                 LaneChangeInfo right = rightLcInfo.first();
                 dRight = -IncentiveRoute.getDesireToLeave(x0, t0, right.remainingDistance(), right.numberOfLaneChanges(),
