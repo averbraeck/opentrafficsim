@@ -1,5 +1,7 @@
 package org.opentrafficsim.road.gtu.tactical.lmrs;
 
+import java.util.SortedSet;
+
 import org.djunits.value.vdouble.scalar.Duration;
 import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.event.Event;
@@ -67,17 +69,36 @@ public class IncentiveRouteCourtesy implements VoluntaryIncentive, EventListener
         }
 
         Desire d;
+        Length x0 = context.getParameters().getParameter(ParameterTypes.LOOKAHEAD);
+        Duration t0 = context.getParameters().getParameter(ParameterTypes.T0);
         if (next != null)
         {
-            Length x0 = context.getParameters().getParameter(ParameterTypes.LOOKAHEAD);
-            Duration t0 = context.getParameters().getParameter(ParameterTypes.T0);
             double dCur = IncentiveRoute.getDesireToLeave(x0, t0, next.remainingDistance(), next.n(), context.getSpeed());
             double dAdj = IncentiveRoute.getDesireToLeave(x0, t0, next.remainingDistance(), next.n() + 1, context.getSpeed());
             d = next.direction().isLeft() ? new Desire(dCur, -dAdj) : new Desire(-dAdj, dCur);
         }
         else
         {
-            d = Desire.ZERO;
+            // no desire to leave current lane, but there can be negative desire to leave adjacent lane
+            SortedSet<LaneChangeInfo> leftLcInfo = infra.getCourtesyLaneChangeInfo(RelativeLane.LEFT);
+            double dLeft = 0.0;
+            if (!leftLcInfo.isEmpty())
+            {
+                LaneChangeInfo left = leftLcInfo.first();
+                dLeft = -IncentiveRoute.getDesireToLeave(x0, t0, left.remainingDistance(), left.numberOfLaneChanges(),
+                        context.getSpeed());
+            }
+
+            SortedSet<LaneChangeInfo> rightLcInfo = infra.getCourtesyLaneChangeInfo(RelativeLane.RIGHT);
+            double dRight = 0.0;
+            if (!rightLcInfo.isEmpty())
+            {
+                LaneChangeInfo right = rightLcInfo.first();
+                dRight = -IncentiveRoute.getDesireToLeave(x0, t0, right.remainingDistance(), right.numberOfLaneChanges(),
+                        context.getSpeed());
+            }
+
+            d = new Desire(dLeft, dRight);
         }
         this.opportunity = next;
         return d;
