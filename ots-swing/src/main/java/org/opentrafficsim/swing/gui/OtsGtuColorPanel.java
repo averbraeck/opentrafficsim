@@ -7,15 +7,18 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.geom.Rectangle2D;
+import java.beans.PropertyChangeListener;
 import java.text.NumberFormat;
 import java.util.function.Predicate;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.LineBorder;
 
@@ -64,6 +67,12 @@ public class OtsGtuColorPanel extends JPanel implements ActionListener, Appearan
 
     /** GTU colorer from properties. */
     private String lastGtuColorer;
+
+    /** Listener to the window. */
+    private PropertyChangeListener windowListener;
+
+    /** Window we are listening too. */
+    private Window windowListening;
 
     /**
      * Constructor.
@@ -118,6 +127,34 @@ public class OtsGtuColorPanel extends JPanel implements ActionListener, Appearan
         }
     }
 
+    @Override
+    public void addNotify()
+    {
+        super.addNotify();
+        Window window = SwingUtilities.getWindowAncestor(this);
+        if (window != null)
+        {
+            this.windowListener = e ->
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    SwingUtilities.updateComponentTreeUI(this);
+                });
+            };
+            window.addPropertyChangeListener("graphicsConfiguration", this.windowListener);
+            this.windowListening = window;
+        }
+    }
+
+    @Override
+    public void removeNotify()
+    {
+        if (this.windowListening != null && this.windowListener != null)
+        {
+            this.windowListening.removePropertyChangeListener("graphicsConfiguration", this.windowListener);
+        }
+    }
+
     /**
      * Build or rebuild the legend on the screen.
      */
@@ -156,7 +193,6 @@ public class OtsGtuColorPanel extends JPanel implements ActionListener, Appearan
         {
             for (LegendEntry legendEntry : legendColorer.getLegend())
             {
-                JPanel panel = new JPanel(new BorderLayout());
                 /** ColorBox for AppearanceControl. */
                 class ColorBox extends JLabel implements AppearanceControl
                 {
@@ -180,14 +216,13 @@ public class OtsGtuColorPanel extends JPanel implements ActionListener, Appearan
                 colorBox.setBackground(legendEntry.color());
                 Border border = LineBorder.createBlackLineBorder();
                 colorBox.setBorder(border);
-                panel.add(colorBox, BorderLayout.LINE_START);
-                JLabel name = new JLabel(" " + legendEntry.name().trim());
-                panel.add(name, BorderLayout.CENTER);
+                this.legendPanel.add(colorBox, BorderLayout.LINE_START);
+                JLabel name = new JLabel(legendEntry.name().trim());
+                this.legendPanel.add(name, BorderLayout.CENTER);
                 name.setOpaque(true);
                 name.setForeground(getForeground());
                 name.setBackground(getBackground());
-                panel.setToolTipText(legendEntry.description());
-                this.legendPanel.add(panel);
+                this.legendPanel.setToolTipText(legendEntry.description());
             }
         }
         this.legendPanel.revalidate();
