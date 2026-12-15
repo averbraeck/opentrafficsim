@@ -447,10 +447,7 @@ public final class OdParser
                 new OdOptions().set(OdOptions.GTU_ID, new IdSupplier("")).set(OdOptions.NO_LC_DIST, Length.ofSI(50.0));
 
         // default global option to integrate defined templates
-        StreamInterface stream = streamMap.getStream("generation");
-        LaneBasedStrategicalRoutePlannerFactory defaultLmrsFactory =
-                DefaultLaneBasedGtuCharacteristicsGeneratorOd.defaultLmrs(stream);
-        Factory characteristicsGeneratorFactory = new Factory(defaultLmrsFactory);
+        Factory characteristicsGeneratorFactory = new Factory(factory);
         characteristicsGeneratorFactory.setTemplates(templates);
         odOptions.set(OdOptions.GTU_TYPE, characteristicsGeneratorFactory.create());
         // other options
@@ -460,19 +457,6 @@ public final class OdParser
                     "OD options in OD %s not defined.", od.getId());
             for (OdOptionsItem option : odOptionsMap.get(od.getOptions().get(eval)).getOdOptionsItem())
             {
-                /*
-                 * The current 'options' is valid within a single context, i.e. global, link type, origin or lane. All option
-                 * values are set in odOptions for that context, in the current loop. For the model factories an implementation
-                 * of DefaultLaneBasedGtuCharacteristicsGeneratorOd is created that responds to the GTU type, and selects a
-                 * factory assigned to that GTU type within the context. Or, the default factory in the context is used. Or
-                 * finally, a default LMRS. If no model factory is specified in the context (nor a higher context), no option
-                 * value is set and OdOptions itself returns a default LMRS factory.
-                 */
-
-                // GTU type (model)
-                odOptions.set(OdOptions.GTU_TYPE,
-                        new DefaultLaneBasedGtuCharacteristicsGeneratorOd.Factory(factory).setTemplates(templates).create());
-
                 // no lc
                 if (option.getNoLaneChange() != null)
                 {
