@@ -2711,8 +2711,11 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         /** Number of XML elements loaded in the current modal bulk operation. */
         private final AtomicLong progressDone = new AtomicLong();
 
-        /** Number of XML elements to load in the current modal bulk operation. */
-        private final AtomicLong progressTotal = new AtomicLong();
+        /** Total work. */
+        private volatile ProgressTotal progressTotal = new ProgressTotal(0, 0);
+
+        /** Synchronization lock on scale. */
+        private final Object scaleLock = new Object();
 
         /** Whether progress is being tracked for the current modal bulk operation. */
         private volatile boolean progressActive = false;
@@ -2745,7 +2748,7 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         private void startProgress()
         {
             this.progressDone.set(0);
-            this.progressTotal.set(0);
+            this.progressTotal = new ProgressTotal(0, 0);
             this.progressActive = true;
         }
 
@@ -2767,7 +2770,23 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         {
             if (this.progressActive)
             {
-                this.progressTotal.addAndGet(count);
+                synchronized (this.scaleLock)
+                {
+                    ProgressTotal s = this.progressTotal;
+                    if (s.total() == 0)
+                    {
+                        this.progressTotal = new ProgressTotal(s.offset(), count);
+                    }
+                    else
+                    {
+                        long done = this.progressDone.get();
+                        long effectiveDone = done + s.offset();
+                        long remaining = count + s.total() - effectiveDone;
+                        double progress = Math.min(1.0, effectiveDone / (double) s.total());
+                        long newEffectiveDone = (long) Math.ceil(progress * remaining / (1.0 - progress));
+                        this.progressTotal = new ProgressTotal(newEffectiveDone - done, newEffectiveDone + remaining);
+                    }
+                }
             }
         }
 
@@ -2792,12 +2811,13 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             {
                 return -1.0;
             }
-            long total = this.progressTotal.get();
-            if (total == 0)
+            ProgressTotal s = this.progressTotal;
+            long done = this.progressDone.get();
+            if (s.total() == 0)
             {
                 return 0.0;
             }
-            return Math.min(1.0, this.progressDone.get() / (double) total);
+            return Math.min(1.0, (done + s.offset()) / (double) s.total());
         }
 
         /**
@@ -2938,6 +2958,16 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
             invalidateAndRepaint();
         }
 
+        /**
+         * Immutable pair so offset and total are always read/published together. The offset functions to discount additional
+         * work encountered during progress, in to the remainder of the progress reported. This slows down the progress
+         * reported, rather than the value dropping or being held for a considerable time.
+         * @param offset offset, which is added to the work done to scale in additional work
+         * @param total total, which is already scaled to account for the offset
+         */
+        private record ProgressTotal(long offset, long total)
+        {
+        }
     }
 
 }
