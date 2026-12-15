@@ -424,7 +424,7 @@
               <xsd:documentation xml:lang="en">Makes drivers slow down before curves and speed bumps.
               </xsd:documentation>
               <xsd:appinfo>
-                <ots:defaultValue>off</ots:defaultValue>
+                <ots:defaultValue>on</ots:defaultValue>
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>
@@ -432,7 +432,7 @@
             <xsd:annotation>
               <xsd:documentation xml:lang="en">Makes drivers stop for traffic lights.</xsd:documentation>
               <xsd:appinfo>
-                <ots:defaultValue>off</ots:defaultValue>
+                <ots:defaultValue>on</ots:defaultValue>
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>
@@ -441,7 +441,7 @@
               <xsd:documentation xml:lang="en">Allows drivers to navigate intersection conflicts.
               </xsd:documentation>
               <xsd:appinfo>
-                <ots:defaultValue>off</ots:defaultValue>
+                <ots:defaultValue>on</ots:defaultValue>
               </xsd:appinfo>
             </xsd:annotation>
           </xsd:attribute>

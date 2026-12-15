@@ -378,8 +378,8 @@ public class LmrsFactory<T extends AbstractIncentivesTacticalPlanner> extends Pa
     private List<GapAcceptance> gapAcceptance = listOf(GapAcceptance.RELAXED);
 
     /** Lane change relaxation: LMRS, STATIC or DYNAMIC (default). */
-    @Option(names = {"--relaxation"}, description = "Lane change relaxation: LMRS, STATIC or DYNAMIC",
-            defaultValue = "DYNAMIC", split = "\\|", splitSynopsisLabel = "|", converter = RelaxationConverter.class)
+    @Option(names = {"--relaxation"}, description = "Lane change relaxation: LMRS, STATIC or DYNAMIC", defaultValue = "DYNAMIC",
+            split = "\\|", splitSynopsisLabel = "|", converter = RelaxationConverter.class)
     private List<Relaxation> relaxation = listOf(Relaxation.DYNAMIC);
 
     // LMRS -> Mandatory incentives
@@ -437,21 +437,21 @@ public class LmrsFactory<T extends AbstractIncentivesTacticalPlanner> extends Pa
 
     // LMRS -> Acceleration incentives
 
-    /** Acceleration incentive to slow down prior to a lower speed limit (default: false). */
+    /** Acceleration incentive to slow down prior to a lower speed limit (default: true). */
     @Option(names = {"--accelerationSpeedLimitTransition"},
-            description = "Acceleration incentive to slow down prior to a lower speed limit", defaultValue = "false",
+            description = "Acceleration incentive to slow down prior to a lower speed limit", defaultValue = "true",
             split = "\\|", splitSynopsisLabel = "|", negatable = true)
-    private List<Boolean> accelerationSpeedLimitTransition = listOf(false);
+    private List<Boolean> accelerationSpeedLimitTransition = listOf(true);
 
-    /** Acceleration incentive to approach traffic lights (default: false). */
+    /** Acceleration incentive to approach traffic lights (default: true). */
     @Option(names = {"--accelerationTrafficLights"}, description = "Acceleration incentive to approach traffic lights",
-            defaultValue = "false", split = "\\|", splitSynopsisLabel = "|", negatable = true)
-    private List<Boolean> accelerationTrafficLights = listOf(false);
+            defaultValue = "true", split = "\\|", splitSynopsisLabel = "|", negatable = true)
+    private List<Boolean> accelerationTrafficLights = listOf(true);
 
-    /** Acceleration incentive to approach intersection conflicts (default: false). */
+    /** Acceleration incentive to approach intersection conflicts (default: true). */
     @Option(names = {"--accelerationConflicts"}, description = "Acceleration incentive to approach intersection conflicts",
-            defaultValue = "false", split = "\\|", splitSynopsisLabel = "|", negatable = true)
-    private List<Boolean> accelerationConflicts = listOf(false);
+            defaultValue = "true", split = "\\|", splitSynopsisLabel = "|", negatable = true)
+    private List<Boolean> accelerationConflicts = listOf(true);
 
     /** Acceleration incentive to not overtake traffic on the slow lane (default: false). */
     @Option(names = {"--accelerationNoSlowLaneOvertake"},
