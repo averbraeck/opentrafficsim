@@ -22,6 +22,7 @@ import org.djutils.draw.curve.OffsetCurve2d;
 import org.djutils.eval.Eval;
 import org.djutils.exceptions.Throw;
 import org.djutils.io.ResourceResolver;
+import org.opentrafficsim.animation.colorer.Colorer;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.logger.Logger;
 import org.opentrafficsim.base.parameters.ParameterType;
@@ -29,6 +30,7 @@ import org.opentrafficsim.core.compatibility.GtuCompatibleInfraType;
 import org.opentrafficsim.core.definitions.Definitions;
 import org.opentrafficsim.core.distributions.FrequencyAndObject;
 import org.opentrafficsim.core.geometry.CurveFlattener;
+import org.opentrafficsim.core.gtu.Gtu;
 import org.opentrafficsim.core.gtu.GtuException;
 import org.opentrafficsim.core.gtu.GtuTemplate;
 import org.opentrafficsim.core.idgenerator.IdSupplier;
@@ -271,6 +273,21 @@ public final class XmlParser
     {
         Throw.when(this.stream == null, IllegalStateException.class,
                 "Invoke one of setResource() or setStream() before parsing.");
+    }
+
+    /**
+     * Returns GTU colorers.
+     * @return GTU colorers
+     * @throws ParserConfigurationException on error with parser configuration
+     * @throws SAXException on error creating SAX parser
+     * @throws JAXBException when the parsing fails
+     * @throws XmlParserException on exception in XML
+     */
+    public List<Colorer<? super Gtu>> getGtuColorers()
+            throws JAXBException, SAXException, ParserConfigurationException, XmlParserException
+    {
+        checkStreamPresent();
+        return AnimationParser.getGtuColorers(getOts().getAnimation(), getEval());
     }
 
     /**

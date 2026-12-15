@@ -1,15 +1,18 @@
 package org.opentrafficsim.road.network.factory.xml;
 
 import java.io.IOException;
+import java.util.List;
 
 import javax.naming.NamingException;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.djunits.value.vdouble.scalar.Duration;
 import org.djutils.exceptions.Throw;
+import org.opentrafficsim.animation.colorer.Colorer;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.core.dsol.AbstractOtsModel;
 import org.opentrafficsim.core.dsol.OtsSimulatorInterface;
+import org.opentrafficsim.core.gtu.Gtu;
 import org.opentrafficsim.core.perception.HistoryManagerDevs;
 import org.opentrafficsim.road.network.RoadNetwork;
 import org.opentrafficsim.road.network.factory.xml.parser.XmlParser;
@@ -97,7 +100,23 @@ public abstract class OtsXmlModel extends AbstractOtsModel
         catch (SimRuntimeException | NamingException | JAXBException | SAXException | ParserConfigurationException
                 | IOException exception)
         {
-            throw new OtsRuntimeException("Unable to load or parse XML file.", exception);
+            throw new OtsRuntimeException("Unable to load or parse XML file", exception);
+        }
+    }
+
+    /**
+     * Returns GTU colorers.
+     * @return GTU colorers
+     */
+    public List<Colorer<? super Gtu>> getGtuColorers()
+    {
+        try
+        {
+            return this.xmlParser.getGtuColorers();
+        }
+        catch (Exception exception)
+        {
+            throw new OtsRuntimeException("Unable to obtain GTU colorers from XML file", exception);
         }
     }
 

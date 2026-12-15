@@ -65,6 +65,14 @@ public class DesiredHeadwayGtuColorer extends AbstractLegendBarColorer<Gtu, Dura
                         new LegendEntry(UNKNOWN, "Unknown", "Unknown")));
     }
 
+    /**
+     * Constructor.
+     */
+    public DesiredHeadwayGtuColorer()
+    {
+        this(Duration.ZERO, Duration.ofSI(2.0));
+    }
+
     @Override
     public NumberFormat getNumberFormat()
     {

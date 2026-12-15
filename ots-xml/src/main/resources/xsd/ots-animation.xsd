@@ -43,6 +43,7 @@
                   <xsd:enumeration value="SPEED_WITH_COURTESY" />
                   <xsd:enumeration value="KEEP" />
                   <xsd:enumeration value="COURTESY" />
+                  <xsd:enumeration value="ROUTE_COURTESY" />
                   <xsd:enumeration value="SOCIO_SPEED" />
                   <xsd:enumeration value="BUS_STOP" />
                 </xsd:restriction>

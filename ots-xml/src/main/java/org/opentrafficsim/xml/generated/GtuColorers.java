@@ -54,6 +54,7 @@ import org.opentrafficsim.xml.bindings.types.ClassType;
  *                   <enumeration value="SPEED_WITH_COURTESY"/>
  *                   <enumeration value="KEEP"/>
  *                   <enumeration value="COURTESY"/>
+ *                   <enumeration value="ROUTE_COURTESY"/>
  *                   <enumeration value="SOCIO_SPEED"/>
  *                   <enumeration value="BUS_STOP"/>
  *                 </restriction>

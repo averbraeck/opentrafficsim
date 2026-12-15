@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.io.File;
 import java.rmi.RemoteException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.swing.Box.Filler;
@@ -13,15 +14,18 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 
 import org.djutils.exceptions.Try;
+import org.opentrafficsim.animation.colorer.Colorer;
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.core.dsol.OtsAnimator;
 import org.opentrafficsim.core.dsol.OtsSimulatorInterface;
+import org.opentrafficsim.core.gtu.Gtu;
 import org.opentrafficsim.editor.OtsRunner.OtsRunnerModel;
 import org.opentrafficsim.road.network.factory.xml.OtsXmlModel;
 import org.opentrafficsim.swing.gui.AppearanceControlButton;
 import org.opentrafficsim.swing.gui.OtsSimulationApplication;
 import org.opentrafficsim.swing.gui.OtsSimulationPanel;
+import org.opentrafficsim.swing.gui.OtsSimulationPanelDecorator;
 
 import nl.tudelft.simulation.dsol.SimRuntimeException;
 import nl.tudelft.simulation.language.DsolException;
@@ -65,7 +69,17 @@ public class OtsRunner extends OtsSimulationApplication<OtsRunnerModel>
             final OtsRunnerModel runnerModel = new OtsRunnerModel(simulator, file, scenario);
             // TODO: add OtsSimmulationPanelDecorator with contents based on Animation tag to OtsAnimationPanel constructor
             // TODO: simulationPanel.addConsoleTab() depending on Animation tag
-            OtsSimulationPanel simulationPanel = new OtsSimulationPanel(runnerModel.getNetwork());
+            List<Colorer<? super Gtu>> colorers = runnerModel.getGtuColorers();
+            OtsSimulationPanelDecorator decorator = new OtsSimulationPanelDecorator()
+            {
+                @Override
+                public List<Colorer<? super Gtu>> getGtuColorers()
+                {
+                    return colorers == null || colorers.isEmpty() ? OtsSimulationPanelDecorator.super.getGtuColorers()
+                            : colorers;
+                }
+            };
+            OtsSimulationPanel simulationPanel = new OtsSimulationPanel(runnerModel.getNetwork(), decorator);
             if (editor == null)
             {
                 OtsRunner app = new OtsRunner(simulationPanel, runnerModel);

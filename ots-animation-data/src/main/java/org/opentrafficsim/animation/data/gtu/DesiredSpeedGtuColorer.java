@@ -57,6 +57,14 @@ public class DesiredSpeedGtuColorer extends AbstractLegendBarColorer<Gtu, Speed>
                 maximumSpeed.getInUnit(SpeedUnit.KM_PER_HOUR)}, Colors.reverse(Colors.GREEN_RED_DARK), Color.WHITE));
     }
 
+    /**
+     * Constructing using 0-160km/h.
+     */
+    public DesiredSpeedGtuColorer()
+    {
+        this(Speed.ZERO, new Speed(160.0, SpeedUnit.KM_PER_HOUR));
+    }
+
     @Override
     public NumberFormat getNumberFormat()
     {
