@@ -27,13 +27,13 @@ public class SplitGtuColorer extends AbstractLegendColorer<Gtu, Gtu>
 {
 
     /** Left color. */
-    static final Color LEFT = Color.GREEN;
+    static final Color LEFT = Color.RED;
 
     /** Other color. */
-    static final Color OTHER = Color.BLUE;
+    static final Color OTHER = Color.GREEN;
 
     /** Right color. */
-    static final Color RIGHT = Color.RED;
+    static final Color RIGHT = Color.BLUE;
 
     /** Unknown color. */
     static final Color UNKNOWN = Color.WHITE;
@@ -97,15 +97,13 @@ public class SplitGtuColorer extends AbstractLegendColorer<Gtu, Gtu>
 
         // split
         double preAngle = preLink.getDesignLine().getLocationFraction(1.0).getDirZ();
-        double angleLeft = 0.0;
-        double angleRight = 0.0;
+        double angleLeft = Double.NEGATIVE_INFINITY;
+        double angleRight = Double.POSITIVE_INFINITY;
         Link linkLeft = null;
         Link linkRight = null;
         for (Link nextLink : nextLinks)
         {
-            double angle = nextLink.getStartNode().equals(link.getStartNode())
-                    ? nextLink.getDesignLine().getLocationFraction(0.0).getDirZ()
-                    : nextLink.getDesignLine().getLocationFraction(1.0).getDirZ() + Math.PI;
+            double angle = nextLink.getDesignLine().getLocationFraction(0.0).getDirZ();
             angle -= preAngle; // difference with from
             while (angle < -Math.PI)
             {
@@ -120,7 +118,7 @@ public class SplitGtuColorer extends AbstractLegendColorer<Gtu, Gtu>
                 angleRight = angle;
                 linkRight = nextLink;
             }
-            else if (angle > angleLeft)
+            if (angle > angleLeft)
             {
                 angleLeft = angle;
                 linkLeft = nextLink;
