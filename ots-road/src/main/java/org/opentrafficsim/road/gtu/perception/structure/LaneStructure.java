@@ -21,12 +21,14 @@ import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.draw.point.Point2d;
 import org.djutils.immutablecollections.ImmutableArrayList;
 import org.djutils.immutablecollections.ImmutableList;
+import org.djutils.immutablecollections.ImmutableSet;
 import org.opentrafficsim.base.collections.IndexedMap;
 import org.opentrafficsim.base.collections.SmallArraySet;
 import org.opentrafficsim.base.collections.SortedKeySetMap;
 import org.opentrafficsim.base.geometry.FractionalProjectionHelper.FractionalFallback;
 import org.opentrafficsim.core.gtu.RelativePosition;
 import org.opentrafficsim.core.network.LateralDirectionality;
+import org.opentrafficsim.core.network.Link;
 import org.opentrafficsim.core.network.route.Route;
 import org.opentrafficsim.road.gtu.LaneBasedGtu;
 import org.opentrafficsim.road.gtu.perception.RelativeLane;
@@ -701,8 +703,7 @@ public class LaneStructure
      * @param upQueue queue of records to be processed in upstream search
      * @param latUpQueue queue of records to be processed in lateral direction, as part of an upstream search
      */
-    private void nextUp(final Set<VisitedLane> visited, final Deque<LaneRecord> upQueue,
-            final Deque<LaneRecord> latUpQueue)
+    private void nextUp(final Set<VisitedLane> visited, final Deque<LaneRecord> upQueue, final Deque<LaneRecord> latUpQueue)
     {
         LaneRecord record = upQueue.poll();
         for (Lane lane : record.getLane().prevLanes(null))
@@ -743,9 +744,8 @@ public class LaneStructure
      * @param latUpQueue queue of records to be processed in lateral direction, as part of an upstream search
      * @param down whether this step is a part of a downstream or upstream search
      */
-    private void nextLateral(final Set<VisitedLane> visited, final Deque<LaneRecord> downQueue,
-            final Deque<LaneRecord> upQueue, final Deque<LaneRecord> latDownQueue, final Deque<LaneRecord> latUpQueue,
-            final boolean down)
+    private void nextLateral(final Set<VisitedLane> visited, final Deque<LaneRecord> downQueue, final Deque<LaneRecord> upQueue,
+            final Deque<LaneRecord> latDownQueue, final Deque<LaneRecord> latUpQueue, final boolean down)
     {
         LaneRecord record = down ? latDownQueue.poll() : latUpQueue.poll();
         for (LateralDirectionality latDirection : LateralDirectionality.LEFT_AND_RIGHT)
@@ -753,14 +753,14 @@ public class LaneStructure
             for (Lane lane : record.getLane().accessibleAdjacentLanesPhysical(latDirection, null))
             {
                 /*
-                 * The relative lane stays the same if we are searching upstream. This is because traffic on this adjacent
-                 * lane will have to change lane to this existing relative lane, before it can be in relevant interaction
-                 * with the perceiving GTU. One can think of two lanes merging in to one just before an on-ramp. Traffic on
-                 * both lanes is then considered to be on the same relative lane as the acceleration lane. Otherwise the
-                 * lateral lane is shifted once.
+                 * The relative lane stays the same if we are searching upstream. This is because traffic on this adjacent lane
+                 * will have to change lane to this existing relative lane, before it can be in relevant interaction with the
+                 * perceiving GTU. One can think of two lanes merging in to one just before an on-ramp. Traffic on both lanes is
+                 * then considered to be on the same relative lane as the acceleration lane. Otherwise the lateral lane is
+                 * shifted once.
                  */
-                RelativeLane relativeLane = !down ? record.getRelativeLane() : (latDirection.isLeft()
-                        ? record.getRelativeLane().getLeft() : record.getRelativeLane().getRight());
+                RelativeLane relativeLane = !down ? record.getRelativeLane()
+                        : (latDirection.isLeft() ? record.getRelativeLane().getLeft() : record.getRelativeLane().getRight());
                 int lateralMoves = !down ? record.getLateralMoves() : record.getLateralMoves() + 1;
                 VisitedLane visitedLane = new VisitedLane(lane, relativeLane);
                 if (!visited.contains(visitedLane))
@@ -786,13 +786,16 @@ public class LaneStructure
                     }
 
                     /*
-                     * If the adjacent lane is found in a downstream search and its upstream links are different, we are dealing
-                     * with a merge at a distance of the start of these two lanes.
+                     * If the adjacent lane is found in a downstream search and its upstream link is different, or either lane
+                     * has multiple upstream links, we are dealing with a merge.
                      */
                     Length mergeDistance;
                     if (down && record.getStartDistance() > 0.0)
                     {
-                        if (!lane.prevLinks(null).equals(record.getLane().prevLinks(null)))
+                        ImmutableSet<Link> thisLinks = record.getLane().prevLinks(null);
+                        ImmutableSet<Link> otherLinks = lane.prevLinks(null);
+                        if (thisLinks.size() >= 2 || otherLinks.size() >= 2 || (thisLinks.size() == 1 && otherLinks.size() == 1
+                                && !thisLinks.iterator().next().equals(otherLinks.iterator().next())))
                         {
                             mergeDistance = Length.ofSI(record.getStartDistance());
                         }

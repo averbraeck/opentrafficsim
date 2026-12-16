@@ -1,29 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ots:Ots xmlns:ots="http://www.opentrafficsim.org/ots" xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opentrafficsim.org/ots ../../../../../ots-xml/src/main/resources/xsd/ots.xsd">
+<ots:Ots xmlns:ots="http://www.opentrafficsim.org/ots"
+    xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.opentrafficsim.org/ots ../../../../../ots-xml/src/main/resources/xsd/ots.xsd">
   <ots:Definitions>
     <xi:include href="builtin:gtutypes">
       <xi:fallback>
-        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_gtutypes.xml" />
+        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_gtutypes.xml"/>
       </xi:fallback>
     </xi:include>
     <xi:include href="builtin:linktypes">
       <xi:fallback>
-        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_linktypes.xml" />
+        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_linktypes.xml"/>
       </xi:fallback>
     </xi:include>
     <xi:include href="builtin:stripetypes">
       <xi:fallback>
-        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_stripetypes.xml" />
+        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_stripetypes.xml"/>
       </xi:fallback>
     </xi:include>
     <xi:include href="builtin:lanetypes">
       <xi:fallback>
-        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_lanetypes.xml" />
+        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_lanetypes.xml"/>
       </xi:fallback>
     </xi:include>
     <xi:include href="builtin:detectortypes">
       <xi:fallback>
-        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_detectortypes.xml" />
+        <xi:include href="../../../../../ots-xml/src/main/resources/xsd/defaults/default_detectortypes.xml"/>
       </xi:fallback>
     </xi:include>
     <ots:LinkTypes>
@@ -101,7 +103,7 @@
       </ots:RoadLayout>
       <ots:RoadLayout Id="1LaneHighway">
         <ots:Shoulder Id="LeftShoulder">
-          <ots:CenterOffset>4.9m</ots:CenterOffset>
+          <ots:CenterOffset>5.1m</ots:CenterOffset>
           <ots:Width>3m</ots:Width>
         </ots:Shoulder>
         <ots:Stripe Id="1" StripeType="NL.SOLID">
@@ -173,7 +175,9 @@
       <ots:Bezier/>
       <ots:DefinedLayout>1LaneHighway</ots:DefinedLayout>
     </ots:Link>
-    <ots:Conflicts><ots:None/></ots:Conflicts>
+    <ots:Conflicts>
+      <ots:None/>
+    </ots:Conflicts>
   </ots:Network>
   <ots:Demand>
     <ots:Sink Lane="FORWARD1" Link="DE" Position="END-50m" Type="NL.ROAD_USERS"/>
