@@ -64,7 +64,6 @@ public interface Cooperation extends NamedConstants
             double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
             RelativeLane relativeLane = RelativeLane.of(lat, 1);
             Relaxation relaxation = context.getCarFollowingModel().getRelaxation();
-            String coop = null;
             for (PerceivedGtu leader : context.getPerception().getPerceptionCategory(NeighborsPerception.TYPE)
                     .getLeaders(relativeLane, Reachability.ALL_BRANCHES))
             {
@@ -79,7 +78,6 @@ public interface Cooperation extends NamedConstants
                     {
                         if (lmrsData != null)
                         {
-                            coop = coop == null ? leader.getId() : null;
                             lmrsData.setSynchronizationState(Synchronizable.State.COOPERATING);
                         }
                         double aSingle = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(),
