@@ -20,6 +20,7 @@ import org.opentrafficsim.road.gtu.perception.object.PerceivedGtu;
 import org.opentrafficsim.road.gtu.perception.structure.LaneStructure.Reachability;
 import org.opentrafficsim.road.gtu.tactical.TacticalContextEgo;
 import org.opentrafficsim.road.gtu.tactical.util.CarFollowingUtil;
+import org.opentrafficsim.road.network.Shoulder;
 
 /**
  * Different forms of synchronization.
@@ -98,7 +99,8 @@ public interface Synchronization extends NamedConstants
                 throws ParameterException, OperationalPlanException
         {
             if (context.getSpeed().si < context.getParameters().getParameter(CREEP_SPEED).si
-                    && !Synchronization.leaderIsCreeping(context, desire, urgency, lat))
+                    && !Synchronization.leaderIsCreeping(context, desire, urgency, lat)
+                    && !(context.getPosition().lane() instanceof Shoulder))
             {
                 return Acceleration.POS_MAXVALUE;
             }
@@ -231,10 +233,14 @@ public interface Synchronization extends NamedConstants
                 .getPerceptionCategory(NeighborsPerception.TYPE).getLeaders(relativeLane, Reachability.ALL_BRANCHES);
         if (!leaders.isEmpty())
         {
+            if (desire >= dCoop || context.getPosition().lane() instanceof Shoulder)
+            {
+                return leaders.first();
+            }
             Relaxation relaxation = context.getCarFollowingModel().getRelaxation();
             for (PerceivedGtu leader : leaders)
             {
-                if (desire >= dCoop || leader.getSpeed().si > 0.0)
+                if (leader.getSpeed().si > 0.0)
                 {
                     double dSync = context.getParameters().getParameter(LmrsParameters.DSYNC);
                     Acceleration b =
