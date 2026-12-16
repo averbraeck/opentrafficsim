@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ots:Ots xmlns:ots="http://www.opentrafficsim.org/ots"
+    xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ots:Definitions>
+    <xi:include href="builtin:gtutypes"/>
+    <xi:include href="builtin:linktypes"/>
+    <xi:include href="builtin:stripetypes"/>
+    <xi:include href="builtin:roadlayouts"/>
+    <xi:include href="builtin:detectortypes"/>
+  </ots:Definitions>
+  <ots:Network>
+    <ots:Node Coordinate="(-1500.0,00.0)" Direction="0.0 rad(E)" Id="A"/>
+    <ots:Node Coordinate="(-500.0,0.0)" Direction="0.0 rad(E)" Id="B"/>
+    <ots:Node Coordinate="(0.0,0.0)" Id="C"/>
+    <ots:Node Coordinate="(1500.0,0.0)" Direction="0.0 rad(E)" Id="D"/>
+    <ots:Node Coordinate="(2000.0,0.0)" Direction="0.0 rad(E)" Id="E"/>
+    <ots:Node Coordinate="(-1500.0,-15.0)" Id="F"/>
+    <ots:Node Coordinate="(2000.0,-15.0)" Id="G"/>
+    <ots:Link Id="A-B" NodeEnd="B" NodeStart="A" Type="NL.HIGHWAY">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 3</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="B-C" NodeEnd="C" NodeStart="B" Type="NL.HIGHWAY">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="C-D" NodeEnd="D" NodeStart="C" OffsetEnd="-7.0m" OffsetStart="-7.0m" Type="NL.HIGHWAY">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2+2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="D-E" NodeEnd="E" NodeStart="D" Type="NL.HIGHWAY">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="F-C" NodeEnd="C" NodeStart="F" OffsetEnd="-7.0m" Type="NL.HIGHWAY">
+      <ots:Bezier/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="D-G" NodeEnd="G" NodeStart="D" OffsetStart="-7.0m" Type="NL.HIGHWAY">
+      <ots:Bezier/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Conflicts>
+      <ots:None/>
+    </ots:Conflicts>
+  </ots:Network>
+  <ots:Demand>
+    <ots:Od Id="od" SinkType="NL.ROAD_USERS">
+      <ots:GlobalTime>
+        <ots:Time Value="0h"/>
+        <ots:Time Value="1h"/>
+      </ots:GlobalTime>
+      <ots:Cell Destination="E" Origin="A">
+        <ots:Level>2100veh/h</ots:Level>
+        <ots:Level>2100veh/h</ots:Level>
+      </ots:Cell>
+      <ots:Cell Destination="E" Origin="F">
+        <ots:Level>2100veh/h</ots:Level>
+        <ots:Level>2100veh/h</ots:Level>
+      </ots:Cell>
+      <ots:Cell Destination="G" Origin="A">
+        <ots:Level>2100veh/h</ots:Level>
+        <ots:Level>2100veh/h</ots:Level>
+      </ots:Cell>
+      <ots:Cell Destination="G" Origin="F">
+        <ots:Level>2100veh/h</ots:Level>
+        <ots:Level>2100veh/h</ots:Level>
+      </ots:Cell>
+    </ots:Od>
+  </ots:Demand>
+  <ots:Models>
+    <ots:Model>
+      <ots:TacticalPlanner>
+        <ots:Lmrs>
+          <ots:DefaultModel>
+            <ots:MandatoryIncentives/>
+            <ots:VoluntaryIncentives/>
+            <ots:AccelerationIncentives NoSlowLaneOvertake="on"/>
+            <ots:SocialInteractions/>
+            <ots:Perception>
+              <ots:None/>
+            </ots:Perception>
+          </ots:DefaultModel>
+        </ots:Lmrs>
+      </ots:TacticalPlanner>
+    </ots:Model>
+  </ots:Models>
+  <ots:Run>
+    <ots:RunLength/>
+  </ots:Run>
+  <ots:Animation>
+    <ots:GtuColorers>
+      <ots:Default>BLUE</ots:Default>
+      <ots:Default>SPEED</ots:Default>
+      <ots:Default>ACCELERATION</ots:Default>
+      <ots:Default>SPLIT</ots:Default>
+      <ots:Default>SYNCHRONIZATION</ots:Default>
+    </ots:GtuColorers>
+  </ots:Animation>
+</ots:Ots>

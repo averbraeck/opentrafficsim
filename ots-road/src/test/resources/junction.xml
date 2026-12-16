@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ots:Ots xmlns:ots="http://www.opentrafficsim.org/ots"
+    xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ots:Definitions>
+    <xi:include href="builtin:gtutypes"/>
+    <xi:include href="builtin:linktypes"/>
+    <xi:include href="builtin:stripetypes"/>
+    <xi:include href="builtin:roadlayouts"/>
+    <xi:include href="builtin:detectortypes"/>
+  </ots:Definitions>
+  <ots:Network>
+    <ots:Node Coordinate="(-300.0,0.0)" Direction="0.0 rad(E)" Id="A"/>
+    <ots:Node Coordinate="(-175.0,0.0)" Direction="0.0 rad(E)" Id="B"/>
+    <ots:Node Coordinate="(-75.0,0.0)" Direction="0.0 rad(E)" Id="C"/>
+    <ots:Node Coordinate="(75.0,0.0)" Direction="0.0 rad(E)" Id="D"/>
+    <ots:Node Coordinate="(175.0,0.0)" Direction="0.0 rad(E)" Id="E"/>
+    <ots:Node Coordinate="(300.0,0.0)" Direction="0.0 rad(E)" Id="F"/>
+    <ots:Node Coordinate="(-5.0,-100.0)" Direction="-90.0 deg" Id="G"/>
+    <ots:Node Coordinate="(5.0,-100.0)" Direction="90.0 deg" Id="H"/>
+    <ots:Link Id="A-B" NodeEnd="B" NodeStart="A" Type="NL.URBAN">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="C-D" NodeEnd="D" NodeStart="C" Type="NL.URBAN">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="E-F" NodeEnd="F" NodeStart="E" Type="NL.URBAN">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="B-C" NodeEnd="C" NodeStart="B" Type="NL.URBAN">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2+1</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="D-E" NodeEnd="E" NodeStart="D" Type="NL.URBAN">
+      <ots:Straight/>
+      <ots:DefinedLayout>HIGHWAY 2+1</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="C-G" NodeEnd="G" NodeStart="C" OffsetStart="-3.5m" Type="NL.URBAN">
+      <ots:Bezier Shape="1.4" Weighted="true"/>
+      <ots:DefinedLayout>HIGHWAY 1</ots:DefinedLayout>
+    </ots:Link>
+    <ots:Link Id="H-D" NodeEnd="D" NodeStart="H" OffsetEnd="-3.5m" Type="NL.URBAN">
+      <ots:Bezier Shape="1.4" Weighted="true"/>
+      <ots:DefinedLayout>HIGHWAY 1</ots:DefinedLayout>
+    </ots:Link>
+  </ots:Network>
+  <ots:Demand>
+    <ots:Od Id="od" SinkType="NL.ROAD_USERS">
+      <ots:GlobalTime>
+        <ots:Time Value="0h"/>
+        <ots:Time Value="1h"/>
+      </ots:GlobalTime>
+      <ots:Cell Destination="F" Origin="A">
+        <ots:Level>2000veh/h</ots:Level>
+        <ots:Level>2000veh/h</ots:Level>
+      </ots:Cell>
+      <ots:Cell Destination="G" Origin="A">
+        <ots:Level>500veh/h</ots:Level>
+        <ots:Level>500veh/h</ots:Level>
+      </ots:Cell>
+      <ots:Cell Destination="F" Origin="H">
+        <ots:Level>1000veh/h</ots:Level>
+        <ots:Level>1000veh/h</ots:Level>
+      </ots:Cell>
+    </ots:Od>
+  </ots:Demand>
+  <ots:Models>
+    <ots:Model Id="LMRS+courtesy">
+      <ots:TacticalPlanner>
+        <ots:Lmrs>
+          <ots:DefaultModel>
+            <ots:MandatoryIncentives/>
+            <ots:VoluntaryIncentives Courtesy="on"/>
+            <ots:AccelerationIncentives/>
+            <ots:SocialInteractions/>
+            <ots:Perception>
+              <ots:None/>
+            </ots:Perception>
+          </ots:DefaultModel>
+        </ots:Lmrs>
+      </ots:TacticalPlanner>
+    </ots:Model>
+  </ots:Models>
+  <ots:Scenarios>
+    <ots:Scenario Id="1">
+      <ots:Model Id="LMRS+courtesy"/>
+    </ots:Scenario>
+  </ots:Scenarios>
+  <ots:Run>
+    <ots:RunLength/>
+  </ots:Run>
+  <ots:Animation>
+    <ots:GtuColorers>
+      <ots:Default>BLUE</ots:Default>
+      <ots:Default>SPEED</ots:Default>
+      <ots:Default>ACCELERATION</ots:Default>
+      <ots:Default>SYNCHRONIZATION</ots:Default>
+      <ots:Default>SPLIT</ots:Default>
+    </ots:GtuColorers>
+  </ots:Animation>
+</ots:Ots>
