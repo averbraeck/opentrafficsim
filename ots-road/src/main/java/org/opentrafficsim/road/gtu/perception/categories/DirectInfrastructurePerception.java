@@ -166,11 +166,13 @@ public class DirectInfrastructurePerception extends AbstractLanePerceptionCatego
             Length range = getGtu().getParameters().getOptionalParameter(LANE_STRUCTURE)
                     .orElseThrow(() -> new OtsRuntimeException("Parameter LANE_STRUCTURE not available."));
             Length front = getGtu().getRelativePosition(RelativePosition.FRONT).dx();
+            Length dx = LaneChangeTiming.LATEST_FEASIBLE.equals(timing) ? front
+                    : getGtu().getRelativePosition(RelativePosition.REAR).dx();
             ImmutableSortedSet<LaneChangeInfo> set = getGtu().getNetwork().getLaneChangeInfo(l, route.get(), timing,
                     getGtu().getType(), Length.ofSI(range.si - record.getStartDistance() + front.si), laneLaw);
             for (LaneChangeInfo laneChangeInfo : set)
             {
-                Length dist = Length.ofSI(laneChangeInfo.remainingDistance().si + record.getStartDistance() - front.si);
+                Length dist = Length.ofSI(laneChangeInfo.remainingDistance().si + record.getStartDistance() - dx.si);
                 out.add(new LaneChangeInfo(laneChangeInfo.numberOfLaneChanges(), dist.si < 0.0 ? Length.ZERO : dist,
                         laneChangeInfo.deadEnd(), laneChangeInfo.lateralDirectionality()));
             }
