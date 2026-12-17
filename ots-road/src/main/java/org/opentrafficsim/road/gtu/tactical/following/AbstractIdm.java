@@ -178,7 +178,7 @@ public abstract class AbstractIdm extends AbstractCarFollowingModel
         Acceleration b = parameters.getParameter(B);
         double dv = egoSpeed.si - leaderSpeed.si;
         double k = parameters.getParameter(KAPPA);
-        double v2 = (1.0 - k) * egoSpeed.si + k * Math.abs(dv);
+        double v2 = dv < 0.0 ? egoSpeed.si : (1.0 - k) * egoSpeed.si + k * dv;
         return v2 * dv / (2 * Math.sqrt(a.si * b.si));
     }
 

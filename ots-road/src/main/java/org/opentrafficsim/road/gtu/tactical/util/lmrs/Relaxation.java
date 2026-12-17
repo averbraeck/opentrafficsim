@@ -118,24 +118,35 @@ public interface Relaxation extends NamedConstants
         /**
          * Returns the level of relaxation required to follow an object at given distance and speed. This is analyzed purely in
          * the distance domain, though including a dynamic component based on speed difference. This is analogous to the dynamic
-         * desired headway {@code s*} from the IDM. If we set {@code k = [0 1]} as the level of relaxation, this method returns:
+         * desired headway {@code s*} from the IDM. If we set {@code k = [0 1]} as the level of relaxation, we have:
          * <p>
-         * {@code (s*(k=0)-s) / (s*(k=0) - s*(k=1))}
+         * {@code s*(k) = s0 + max(0, (1-k)*v*T + (dv * v' / (2*b)))} with,<br>
+         * {@code v' = v} if {@code dv < 0.0} and {@code v' = (1-k)*v + k*dv} otherwise.
          * <p>
-         * Or in words "desired gap deficit" / "available gap reduction from relaxation". Here, {@code s} is the current
-         * distance to an object. {@code s*(k)} is given by:
+         * Relaxation {@code k} reduces the static part {@code v*T}. If the leader is slower or equally fast, it also reduces
+         * the sensitivity to the speed difference from {@code v} to {@code dv}. If the leader is faster, the sensitivity
+         * remains {@code v}. Before the {@code max}, {@code sk(k)} is linear in {@code k}, with end points:
          * <p>
-         * {@code s*(k) = s0 + max(0, (1-k)*v*T + (dv * ((1-k)*v + k*abs(dv)) / (2*sqrt(a*b))))}
+         * {@code s*(k=0) = s0 + v*T + dv*v / (2*b)}<br>
+         * {@code s*(k=1) = s0 + dv*v / (2*b)} if {@code dv < 0.0}, and {@code s*(k=1) = dv*dv / (2*b)} otherwise.
          * <p>
-         * In this equation {@code k} both reduces the static part of the desired headway ({@code v*T}), while also reducing the
-         * sensitivity to the speed difference from {@code v} to {@code abs(dv)}. It thus simplifies to:
+         * This method returns the level {@code k} for which {@code s*(k)} equals the available distance {@code s}:
          * <p>
-         * {@code s*(k=0) = s0 + max(0, v*T + (dv * v) / (2*sqrt(a*b)))}<br>
-         * {@code s*(k=1) = s0 + max(0, (dv * abs(dv)) / (2*sqrt(a*b)))}
+         * {@code (s*(k=0) - s) / (s*(k=0) - s*(k=1))}
          * <p>
-         * The first is the regular IDM dynamic desired headway, while the latter reflects constant deceleration collision
-         * avoidance. The returned level is not bounded to the range [0 1] such that callers can use this information regarding
-         * the suitability to interact with the object. The actual level of relaxation applied should be bound to [0 1].
+         * Or in words "<i>desired gap deficit</i>" / "<i>available gap reduction from relaxation</i>". As {@code s - s0} is not
+         * negative, this level lies on the linear part of {@code sk(k)}, so the {@code max} plays no role.
+         * <p>
+         * Edge cases:
+         * <ul>
+         * <li>{@code s < s0}: returns {@code Double.POSITIVE_INFINITY}.</li>
+         * <li>{@code s*(k=0) = s*(k=1)} (only if {@code v*T = 0} or {@code dv = v}): the required gap does not depend on
+         * {@code k}, so returns {@code 0.0} if {@code s*(k=0) <= s - s0}, or {@code Double.POSITIVE_INFINITY} otherwise.</li>
+         * </ul>
+         * The returned level is not bounded to the range [0 1] such that callers can use this information regarding the
+         * suitability to interact with the object. Values above {@code 1.0}, including {@code Double.POSITIVE_INFINITY},
+         * indicate unsuitability. Values {@code <= 0} indicate no relaxation required. The actual level of relaxation applied
+         * should be bound to [0 1].
          * @param params parameters
          * @param egoSpeed ego speed
          * @param distance object distance
@@ -147,16 +158,32 @@ public interface Relaxation extends NamedConstants
         private double requiredRelaxationLevel(final Parameters params, final Speed egoSpeed, final double distance,
                 final Speed leaderSpeed, final Acceleration b) throws ParameterException
         {
+            /*
+             * This math expresses how the relaxed IDM sees speed difference in the simplified case (assuming the free term is
+             * not active), relating it to the sensitivity parameter b, expressed in the space domain. We choose the space
+             * domain because this is what the driver perceives directly. On a practical note it also avoids having to know a
+             * car-following model.
+             */
             double s0 = params.getParameter(ParameterTypes.S0).si;
+            if (distance < s0)
+            {
+                return Double.POSITIVE_INFINITY;
+            }
+
             double tMax = params.getParameter(ParameterTypes.TMAX).si;
-            double a = params.getParameter(ParameterTypes.A).si;
             double v = egoSpeed.si;
             double dv = v - leaderSpeed.si;
 
-            double sqrtab2 = 2.0 * Math.sqrt(a * b.si);
-            double sk0 = Math.max(0.0, v * tMax + v * dv / sqrtab2); // excluding s0, which does not matter for the difference
-            double sk1 = Math.max(0.0, Math.abs(dv) * dv / sqrtab2);
-            return (s0 + sk0 - distance) / (sk0 - sk1);
+            double b2 = 2.0 * b.si;
+            double sk0 = v * tMax + v * dv / b2;
+            double sk1 = (dv < 0.0 ? v : dv) * dv / b2;
+            double possibleGapReduction = sk0 - sk1;
+            if (possibleGapReduction > 0.0)
+            {
+                return (s0 + sk0 - distance) / possibleGapReduction;
+            }
+            // possibleGapReduction == 0 (e.g. standing still): the desired gap does not depend on relaxation
+            return s0 + sk0 <= distance ? 0.0 : Double.POSITIVE_INFINITY;
         }
 
         @Override
@@ -187,14 +214,8 @@ public interface Relaxation extends NamedConstants
         public boolean isSafeGap(final Parameters params, final Speed followerSpeed, final Length leaderDistance,
                 final Speed leaderSpeed, final double relaxation) throws ParameterException
         {
-            double s0 = params.getParameter(ParameterTypes.S0).si;
-            double t = params.getParameter(ParameterTypes.TMAX).si;
-            double b = params.getParameter(ParameterTypes.B).si;
-            double k = relaxation;
-            double k1 = 1.0 - relaxation;
-            double v = followerSpeed.si;
-            double dv = v - leaderSpeed.si;
-            return s0 + Math.max(0.0, k1 * v * t + dv * (k1 * v + k * Math.abs(dv)) / (2 * b)) <= leaderDistance.si;
+            return requiredRelaxationLevel(params, followerSpeed, leaderDistance.si, leaderSpeed,
+                    params.getParameter(ParameterTypes.B)) <= relaxation;
         }
 
         @Override
