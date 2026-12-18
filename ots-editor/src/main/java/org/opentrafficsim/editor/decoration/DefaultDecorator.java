@@ -10,6 +10,7 @@ import javax.swing.JLabel;
 
 import org.opentrafficsim.animation.data.util.IconUtil;
 import org.opentrafficsim.base.logger.Logger;
+import org.opentrafficsim.editor.MultiLineTextPanel;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdPaths;
 import org.opentrafficsim.editor.XsdTreeNode;
@@ -32,7 +33,7 @@ import org.opentrafficsim.editor.extensions.DefinitionsSaver;
 import org.opentrafficsim.editor.extensions.OdEditor;
 import org.opentrafficsim.editor.extensions.RoadLayoutEditor;
 import org.opentrafficsim.editor.extensions.RouteEditor;
-import org.opentrafficsim.editor.extensions.TrafCodEditor;
+import org.opentrafficsim.editor.extensions.MultiLineStringEditor;
 import org.opentrafficsim.editor.extensions.map.EditorMap;
 
 /**
@@ -165,12 +166,12 @@ public final class DefaultDecorator
         editor.addTab(EditorMap.MAP_TAB, IconUtil.of("Network24.png").imageSize(18, 18).get(), EditorMap.build(editor),
                 "Map editor");
         editor.addTab("Parameters", IconUtil.of("Parameter24.png").imageSize(18, 18).get(), buildParameterPane(), null);
-        editor.addTab("Text", IconUtil.of("Text24.png").imageSize(18, 18).get(), buildTextPane(), null);
+        editor.addTab("Text", IconUtil.of("Text24.png").imageSize(18, 18).get(), buildTextPane(editor), null);
 
         new RoadLayoutEditor(editor);
         new OdEditor(editor);
         new RouteEditor(editor);
-        new TrafCodEditor(editor);
+        new MultiLineStringEditor(editor);
     }
 
     /**
@@ -187,14 +188,12 @@ public final class DefaultDecorator
 
     /**
      * Temporary stub to create text pane.
-     * @return component.
+     * @param editor editor
+     * @return component
      */
-    private static JComponent buildTextPane()
+    private static JComponent buildTextPane(final OtsEditor editor)
     {
-        JLabel text = new JLabel("text");
-        text.setOpaque(true);
-        text.setHorizontalAlignment(JLabel.CENTER);
-        return text;
+        return new MultiLineTextPanel(editor);
     }
 
     /**

@@ -49,6 +49,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -90,6 +92,7 @@ import javax.swing.plaf.LayerUI;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.table.DefaultTableColumnModel;
 import javax.swing.table.TableColumn;
+import javax.swing.text.DefaultEditorKit;
 import javax.swing.tree.TreePath;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -1405,7 +1408,9 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         this.actions.setTreeTable(this.treeTable);
         this.treeTable.putClientProperty("terminateEditOnFocusLost", true);
         this.treeTable.setDefaultRenderer(String.class, new StringCellRenderer(this.treeTable));
-        ((DefaultCellEditor) this.treeTable.getDefaultEditor(String.class)).setClickCountToStart(1);
+        DefaultCellEditor editor = (DefaultCellEditor) this.treeTable.getDefaultEditor(String.class);
+        editor.setClickCountToStart(1);
+        largeTextHomeEnd(editor);
         XsdTreeTableModel.applyColumnWidth(this.treeTable);
         // sets custom icon and appends the choice icon for choice nodes
         this.treeTable.getTree().setCellRenderer(new XsdTreeCellRenderer(this));
@@ -1462,6 +1467,48 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
 
         // listener to keyboard shortcuts and key events that should start (i.e. end previous) undo actions
         new XsdTreeKeyListener(this, this.treeTable);
+    }
+
+    /**
+     * Overrides generic behavior in the editor JTextField to avoid possible O(n^2) behavior with multi-line text.
+     * @param editor editor
+     */
+    private static void largeTextHomeEnd(final DefaultCellEditor editor)
+    {
+        JTextField textField = (JTextField) editor.getComponent();
+        ActionMap am = textField.getActionMap();
+        am.put(DefaultEditorKit.endLineAction, new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(final ActionEvent e)
+            {
+                textField.setCaretPosition(textField.getDocument().getLength());
+            }
+        });
+        am.put(DefaultEditorKit.selectionEndLineAction, new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(final ActionEvent e)
+            {
+                textField.moveCaretPosition(textField.getDocument().getLength());
+            }
+        });
+        am.put(DefaultEditorKit.beginLineAction, new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(final ActionEvent e)
+            {
+                textField.setCaretPosition(0);
+            }
+        });
+        am.put(DefaultEditorKit.selectionBeginLineAction, new AbstractAction()
+        {
+            @Override
+            public void actionPerformed(final ActionEvent e)
+            {
+                textField.moveCaretPosition(0);
+            }
+        });
     }
 
     /**

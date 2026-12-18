@@ -1,36 +1,39 @@
 package org.opentrafficsim.editor.extensions;
 
 import java.rmi.RemoteException;
-import java.time.LocalDateTime;
 import java.util.function.Consumer;
-
-import javax.swing.JLabel;
 
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
+import org.opentrafficsim.editor.MultiLineTextPanel;
+import org.opentrafficsim.editor.MultiLineTextPanel.LongTextAdapter;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
 import org.opentrafficsim.editor.XsdTreeNodeRoot;
 
 /**
- * Editor for TrafCod program.
+ * Editor for any node that is ots:MultiLineString.
  * <p>
  * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved. <br>
  * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
  * </p>
  * @author Wouter Schakel
  */
-public class TrafCodEditor implements EventListener, Consumer<XsdTreeNode>
+public class MultiLineStringEditor implements EventListener, Consumer<XsdTreeNode>
 {
+
     /** Editor. */
     private OtsEditor editor;
+
+    /** Root. */
+    private XsdTreeNodeRoot root;
 
     /**
      * Constructor.
      * @param editor editor.
      * @throws RemoteException if listener cannot be added.
      */
-    public TrafCodEditor(final OtsEditor editor) throws RemoteException
+    public MultiLineStringEditor(final OtsEditor editor) throws RemoteException
     {
         editor.addListener(this, OtsEditor.NEW_FILE);
         this.editor = editor;
@@ -39,18 +42,21 @@ public class TrafCodEditor implements EventListener, Consumer<XsdTreeNode>
     @Override
     public void notify(final Event event)
     {
-        // TODO: this is a dummy implementation
         if (event.getType().equals(OtsEditor.NEW_FILE))
         {
-            XsdTreeNodeRoot root = (XsdTreeNodeRoot) event.getContent();
-            root.addListener(this, XsdTreeNodeRoot.NODE_CREATED);
+            if (this.root != null)
+            {
+                this.root.removeListener(this, XsdTreeNodeRoot.NODE_CREATED);
+            }
+            this.root = (XsdTreeNodeRoot) event.getContent();
+            this.root.addListener(this, XsdTreeNodeRoot.NODE_CREATED);
         }
         else if (event.getType().equals(XsdTreeNodeRoot.NODE_CREATED))
         {
             XsdTreeNode node = (XsdTreeNode) ((Object[]) event.getContent())[0];
-            if (node.isType("Ots.Control.TrafCod.Program"))
+            if (node.isType("ots:MultiLineString"))
             {
-                node.addConsumer("Configure...", this);
+                node.addConsumer("Edit text...", this);
             }
         }
     }
@@ -58,8 +64,28 @@ public class TrafCodEditor implements EventListener, Consumer<XsdTreeNode>
     @Override
     public void accept(final XsdTreeNode t)
     {
-        JLabel label = (JLabel) this.editor.getTab("Text").get();
-        label.setText(LocalDateTime.now().toString());
+        MultiLineTextPanel textPanel = (MultiLineTextPanel) this.editor.getTab("Text").get();
+        textPanel.claim(new LongTextAdapter()
+        {
+            @Override
+            public String getText()
+            {
+                return t.getValue();
+            }
+
+            @Override
+            public void setText(final String text)
+            {
+                t.setValue(text);
+            }
+
+            @Override
+            public XsdTreeNode getSourceNode()
+            {
+                return t;
+            }
+        });
         this.editor.focusTab("Text");
     }
+
 }

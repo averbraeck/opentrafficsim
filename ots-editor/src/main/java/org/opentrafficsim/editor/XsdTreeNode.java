@@ -2915,14 +2915,27 @@ public class XsdTreeNode extends LocalEventProducer
         String candidateValue = "";
         if (nodeXml.getChildNodes() != null)
         {
-            for (int indexXml = 0; indexXml < nodeXml.getChildNodes().getLength(); indexXml++)
+            if (isType("ots:MultiLineString"))
             {
-                if (nodeXml.getChildNodes().item(indexXml).getNodeName().equals("#text"))
+                candidateValue = nodeXml.getTextContent();
+                if (candidateValue == null)
                 {
-                    String nodeValue = nodeXml.getChildNodes().item(indexXml).getNodeValue();
-                    if (!nodeValue.isBlank())
+                    candidateValue = "";
+                }
+            }
+            else
+            {
+                NodeList childs = nodeXml.getChildNodes();
+                for (int indexXml = 0; indexXml < childs.getLength(); indexXml++)
+                {
+                    Node child = childs.item(indexXml);
+                    if (child.getNodeName().equals("#text"))
                     {
-                        candidateValue += nodeValue;
+                        String nodeValue = child.getNodeValue();
+                        if (!nodeValue.isBlank())
+                        {
+                            candidateValue += nodeValue;
+                        }
                     }
                 }
             }
