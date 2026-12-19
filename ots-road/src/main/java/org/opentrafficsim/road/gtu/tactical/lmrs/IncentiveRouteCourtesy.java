@@ -115,7 +115,8 @@ public class IncentiveRouteCourtesy implements VoluntaryIncentive, EventListener
             }
         }
         this.opportunity = next;
-        double f = Math.max(0.0, context.getSpeed().si / context.getDesiredSpeed().si);
+        double f = Math.max(0.0,
+                Math.min(context.getSpeed().si / context.getParameters().getParameter(ParameterTypes.VCONG).si, 1.0));
         return new Desire(f * dLeft, f * dRight);
     }
 
