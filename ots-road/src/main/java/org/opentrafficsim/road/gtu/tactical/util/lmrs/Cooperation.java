@@ -10,8 +10,8 @@ import org.opentrafficsim.road.gtu.perception.RelativeLane;
 import org.opentrafficsim.road.gtu.perception.categories.neighbors.NeighborsPerception;
 import org.opentrafficsim.road.gtu.perception.object.PerceivedGtu;
 import org.opentrafficsim.road.gtu.perception.structure.LaneStructure.Reachability;
-import org.opentrafficsim.road.gtu.tactical.Synchronizable;
 import org.opentrafficsim.road.gtu.tactical.TacticalContextEgo;
+import org.opentrafficsim.road.gtu.tactical.util.CarFollowingUtil;
 
 /**
  * Different forms of cooperation.
@@ -63,28 +63,17 @@ public interface Cooperation extends NamedConstants
             double a = Double.MAX_VALUE;
             double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
             RelativeLane relativeLane = RelativeLane.of(lat, 1);
-            Relaxation relaxation = context.getCarFollowingModel().getRelaxation();
             for (PerceivedGtu leader : context.getPerception().getPerceptionCategory(NeighborsPerception.TYPE)
                     .getLeaders(relativeLane, Reachability.ALL_BRANCHES))
             {
                 SingleUrgency urgency = getLaneChangeUrgency(leader, lat.flip(), dCoop);
                 if (urgency.desire() >= dCoop)
                 {
+                    double aSingle = CarFollowingUtil.followSingleLeader(context, leader).si;
                     double u = urgency.urgency();
                     Acceleration bUrg = u >= dCoop ? b : b0;
-                    double k = relaxation.requiredRelaxationLevel(context.getParameters(), context.getSpeed(), leader, bUrg)
-                            .orElse(urgency.desire());
-                    if (k <= 1.0)
-                    {
-                        if (lmrsData != null)
-                        {
-                            lmrsData.setSynchronizationState(Synchronizable.State.COOPERATING);
-                        }
-                        double aSingle = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(),
-                                Math.max(0.0, k)).si;
-                        aSingle = Math.max(aSingle, -bUrg.si);
-                        a = Math.min(a, aSingle);
-                    }
+                    aSingle = Math.max(aSingle, -u * bUrg.si);
+                    a = Math.min(a, aSingle);
                 }
             }
             return Acceleration.ofSI(a);

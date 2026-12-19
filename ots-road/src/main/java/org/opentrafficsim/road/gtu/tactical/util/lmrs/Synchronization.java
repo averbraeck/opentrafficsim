@@ -61,7 +61,7 @@ public interface Synchronization extends NamedConstants
             if (leader != null)
             {
                 // follow prospective leader
-                a = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(), desire);
+                a = CarFollowingUtil.followSingleLeader(context, leader);
 
                 // never stop before we can actually merge
                 Length xMerge = Synchronization.getMergeDistance(context.getPerception(), lat).minus(context.getLength());
@@ -72,8 +72,8 @@ public interface Synchronization extends NamedConstants
                 }
 
                 // limit deceleration based on desire
-                double dSync = context.getParameters().getParameter(LmrsParameters.DSYNC);
-                double bUrg = context.getParameters().getParameter(urgency >= dSync ? ParameterTypes.B : ParameterTypes.B0).si;
+                double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
+                double bUrg = context.getParameters().getParameter(urgency >= dCoop ? ParameterTypes.B : ParameterTypes.B0).si;
                 a = a.si > -bUrg ? a : Acceleration.ofSI(-bUrg);
             }
             return a;
@@ -133,7 +133,7 @@ public interface Synchronization extends NamedConstants
             if (leader != null)
             {
                 // follow prospective leader
-                a = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(), desire);
+                a = CarFollowingUtil.followSingleLeader(context, leader);
 
                 // follow middle of gap, allow acceleration to be higher
                 PerceivedGtu follower = Synchronization.getProspectiveFollower(context, relativeLane, leader);
@@ -228,31 +228,11 @@ public interface Synchronization extends NamedConstants
     static PerceivedGtu getProspectiveLeader(final TacticalContextEgo context, final RelativeLane relativeLane,
             final double desire, final double urgency) throws OperationalPlanException, ParameterException
     {
-        double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
         PerceptionCollectable<PerceivedGtu, LaneBasedGtu> leaders = context.getPerception()
                 .getPerceptionCategory(NeighborsPerception.TYPE).getLeaders(relativeLane, Reachability.ALL_BRANCHES);
         if (!leaders.isEmpty())
         {
-            if (desire >= dCoop || context.getPosition().lane() instanceof Shoulder)
-            {
-                return leaders.first();
-            }
-            Relaxation relaxation = context.getCarFollowingModel().getRelaxation();
-            for (PerceivedGtu leader : leaders)
-            {
-                if (leader.getSpeed().si > 0.0)
-                {
-                    double dSync = context.getParameters().getParameter(LmrsParameters.DSYNC);
-                    Acceleration b =
-                            context.getParameters().getParameter(urgency > dSync ? ParameterTypes.B : ParameterTypes.B0);
-                    double k = relaxation.requiredRelaxationLevel(context.getParameters(), context.getSpeed(), leader, b)
-                            .orElse(desire);
-                    if (k <= 1.0)
-                    {
-                        return leader;
-                    }
-                }
-            }
+            return leaders.first();
         }
         return null;
     }

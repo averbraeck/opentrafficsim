@@ -1,7 +1,5 @@
 package org.opentrafficsim.road.gtu.tactical.util.lmrs;
 
-import java.util.Optional;
-
 import org.djunits.value.vdouble.scalar.Acceleration;
 import org.djunits.value.vdouble.scalar.Duration;
 import org.djunits.value.vdouble.scalar.Length;
@@ -202,15 +200,6 @@ public interface Relaxation extends NamedConstants
         }
 
         @Override
-        public Optional<Double> requiredRelaxationLevel(final Parameters params, final Speed egoSpeed,
-                final PerceivedGtu leader, final Acceleration maxDeceleration) throws ParameterException
-        {
-            // add s0 + l to achieve a logic based on "ego nose reasonably behind leader nose"
-            double s = leader.getDistance().si + leader.getLength().si + params.getParameter(ParameterTypes.S0).si;
-            return Optional.of(requiredRelaxationLevel(params, egoSpeed, s, leader.getSpeed(), maxDeceleration));
-        }
-
-        @Override
         public boolean isSafeGap(final Parameters params, final Speed followerSpeed, final Length leaderDistance,
                 final Speed leaderSpeed, final double relaxation) throws ParameterException
         {
@@ -260,21 +249,6 @@ public interface Relaxation extends NamedConstants
      * @throws ParameterException when a parameter is missing or out of bounds
      */
     void relax(Parameters params) throws ParameterException;
-
-    /**
-     * Returns the level of required relaxation in order to synchronize with a vehicle in the adjacent lane. This applies to
-     * both synchronization and cooperation. The returned value may be larger than 1 to indicate excessive situations. Values
-     * below 0 indicate no required relaxation at all.
-     * @param params parameters
-     * @param egoSpeed ego speed
-     * @param leader leading vehicle in adjacent lane
-     * @param maxDeceleration maximum deceleration accepted for relaxation
-     * @return whether the vehicle in the adjacent lane is accepted for synchronization or cooperation, empty if implementation
-     *         has no logic for it
-     * @throws ParameterException when a parameter is missing or out of bounds
-     */
-    Optional<Double> requiredRelaxationLevel(Parameters params, Speed egoSpeed, PerceivedGtu leader,
-            Acceleration maxDeceleration) throws ParameterException;
 
     /**
      * Returns whether the gap expressed in leader-follower distance and speed is accepted. This either involves a prospective
@@ -353,13 +327,6 @@ public interface Relaxation extends NamedConstants
             {
                 params.setClaimedParameter(ParameterTypes.T, Duration.ofSI((1.0 - ratio) * t + ratio * tMax), T_KEY);
             }
-        }
-
-        @Override
-        public Optional<Double> requiredRelaxationLevel(final Parameters params, final Speed egoSpeed,
-                final PerceivedGtu leader, final Acceleration maxDeceleration) throws ParameterException
-        {
-            return Optional.empty();
         }
 
         @Override
