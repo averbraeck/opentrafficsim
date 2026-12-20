@@ -142,7 +142,9 @@
     <ots:Link Id="ECE" NodeEnd="BLE" NodeStart="BLEC" Type="URBAN">
       <ots:Straight />
       <ots:DefinedLayout>RIGHT</ots:DefinedLayout>
-      <ots:TrafficLight Id="A" Lane="LANE" Position="50m" />
+      <ots:TrafficLights Position="50m">
+        <ots:TrafficLight Id="A" Lane="LANE" />
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="SCS" NodeEnd="BLS" NodeStart="BLSC" Type="URBAN">
       <ots:Straight />

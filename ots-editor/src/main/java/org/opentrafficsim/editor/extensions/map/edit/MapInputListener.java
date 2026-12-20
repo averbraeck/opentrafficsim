@@ -1619,10 +1619,11 @@ public class MapInputListener extends InputListener implements EventListener
      */
     private void addLaneBasedObjectDraggables(final MapLaneBasedObjectData laneBasedObjectData)
     {
+        XsdTreeNode positionNode = laneBasedObjectData.getPositionNode();
         // position draggable
         UnaryOperator<Point2d> snapper = (p) ->
         {
-            PolyLine2d centerline = laneBasedObjectData.getLaneCenterLine().get();
+            PolyLine2d centerline = laneBasedObjectData.getPositionCenterLine().get();
             Point2d pointOnLine = centerline.closestPointOnPolyLine(p);
             double f = centerline.projectOrthogonalFractionalExtended(pointOnLine);
             double x = f * centerline.getLength();
@@ -1634,7 +1635,7 @@ public class MapInputListener extends InputListener implements EventListener
         };
         Function<Point2d, Length> valueFunction = (p) ->
         {
-            PolyLine2d centerline = laneBasedObjectData.getLaneCenterLine().get();
+            PolyLine2d centerline = laneBasedObjectData.getPositionCenterLine().get();
             Point2d pointOnLine = centerline.closestPointOnPolyLine(p);
             return Length.ofSI(centerline.projectOrthogonalFractionalExtended(pointOnLine) * centerline.getLength());
         };
@@ -1642,24 +1643,25 @@ public class MapInputListener extends InputListener implements EventListener
         {
             String value = p == null ? null : this.snap ? GRID_FORMAT.format(p.si) + "m"
                     : Adapters.toValue(Length.class, new LengthType(p), Adapters.PRECISION_LENGTH);
-            MapInputListener.this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, laneBasedObjectData.getNode(),
-                    "Position");
-            laneBasedObjectData.getNode().setAttributeValue("Position", value);
+            MapInputListener.this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, positionNode, "Position");
+            positionNode.setAttributeValue("Position", value);
         };
         DraggableAnnotation positionDraggable = new DraggableAnnotation(
-                new Draggable<>(laneBasedObjectData.getLocation(), SQUARE, snapper, valueFunction, positionWriter)
-                        .setDefaultValue(null).setNodeAttribute(laneBasedObjectData.getNode(), "Position"),
+                new Draggable<>(laneBasedObjectData.getPositionLocation().orElse(laneBasedObjectData.getLocation()), SQUARE,
+                        snapper, valueFunction, positionWriter).setDefaultValue(null).setNodeAttribute(positionNode,
+                                "Position"),
                 MapInputListener.this.editorMap);
         this.draggables.add(positionDraggable);
 
-        // lane center line as snapping helper line
-        Optional<PolyLine2d> centerLine = laneBasedObjectData.getLaneCenterLine();
+        // line on which the position is expressed, as snapping helper line
+        Optional<PolyLine2d> centerLine = laneBasedObjectData.getPositionCenterLine();
         if (centerLine.isPresent())
         {
             Function<Point2d, PolyLine2d> lineFunction = (p) -> OtsShape.transformLine(centerLine.get(), p);
-            positionDraggable
-                    .addHelperAnnotation(new HelperAnnotation(new Helper(laneBasedObjectData.getLocation(), lineFunction),
-                            MapInputListener.this.editorMap, Scaling.SCALE), UpdateMode.STATIC);
+            positionDraggable.addHelperAnnotation(new HelperAnnotation(
+                    new Helper(laneBasedObjectData.getPositionLocation().orElse(laneBasedObjectData.getLocation()),
+                            lineFunction),
+                    MapInputListener.this.editorMap, Scaling.SCALE), UpdateMode.STATIC);
         }
     }
 

@@ -10,9 +10,7 @@ import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlType;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-import org.opentrafficsim.xml.bindings.LengthBeginEndAdapter;
 import org.opentrafficsim.xml.bindings.StringAdapter;
-import org.opentrafficsim.xml.bindings.types.LengthBeginEndType;
 import org.opentrafficsim.xml.bindings.types.StringType;
 
 
@@ -30,7 +28,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
  *       </sequence>
  *       <attribute name="Id" use="required" type="{http://www.opentrafficsim.org/ots}IdType" />
  *       <attribute name="Lane" use="required" type="{http://www.opentrafficsim.org/ots}string" />
- *       <attribute name="Position" use="required" type="{http://www.opentrafficsim.org/ots}LengthBeginEndType" />
  *     </restriction>
  *   </complexContent>
  * </complexType>
@@ -55,9 +52,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     @XmlAttribute(name = "Lane", required = true)
     @XmlJavaTypeAdapter(StringAdapter.class)
     protected StringType lane;
-    @XmlAttribute(name = "Position", required = true)
-    @XmlJavaTypeAdapter(LengthBeginEndAdapter.class)
-    protected LengthBeginEndType position;
 
     /**
      * Gets the value of the turnOnRed property.
@@ -137,30 +131,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
      */
     public void setLane(StringType value) {
         this.lane = value;
-    }
-
-    /**
-     * Gets the value of the position property.
-     * 
-     * @return
-     *     possible object is
-     *     {@link String }
-     *     
-     */
-    public LengthBeginEndType getPosition() {
-        return position;
-    }
-
-    /**
-     * Sets the value of the position property.
-     * 
-     * @param value
-     *     allowed object is
-     *     {@link String }
-     *     
-     */
-    public void setPosition(LengthBeginEndType value) {
-        this.position = value;
     }
 
 }

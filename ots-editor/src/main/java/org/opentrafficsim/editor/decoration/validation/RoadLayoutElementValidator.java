@@ -463,12 +463,7 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
             case PARENT_IS_LINK:
             {
                 linkNode = node.getParent();
-                if (linkNode == null)
-                {
-                    layoutNode = null;
-                    break;
-                }
-                if (linkNode.isSequence())
+                while (linkNode != null && !XsdPaths.LINK.equals(linkNode.getPathString()))
                 {
                     linkNode = linkNode.getParent();
                 }
@@ -695,8 +690,8 @@ public class RoadLayoutElementValidator extends AbstractNodeDecoratorRemove impl
         LINK_ATTRIBUTE,
 
         /**
-         * {Node}.{Parent} is a link from which the road layout is taken. If the parent is a sequence, the parent of that
-         * sequence is used.
+         * An ancestor of {Node} is a link from which the road layout is taken. Intermediate nodes, such as sequences or
+         * grouping elements, are skipped.
          */
         PARENT_IS_LINK,
     }

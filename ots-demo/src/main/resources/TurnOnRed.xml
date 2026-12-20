@@ -188,10 +188,12 @@
     <ots:Link Id="AS-ASI" NodeEnd="ASI" NodeStart="AS" Type="URBAN">
       <ots:Straight/>
       <ots:DefinedLayout>2lane</ots:DefinedLayout>
-      <ots:TrafficLight Id="A1" Lane="lane1" Position="275m"/>
-      <ots:TrafficLight Id="A2" Lane="lane2" Position="275m">
-        <ots:TurnOnRed>DWI</ots:TurnOnRed>
-      </ots:TrafficLight>
+      <ots:TrafficLights Position="275m">
+        <ots:TrafficLight Id="A1" Lane="lane1"/>
+        <ots:TrafficLight Id="A2" Lane="lane2">
+          <ots:TurnOnRed>DWI</ots:TurnOnRed>
+        </ots:TrafficLight>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="ANI-AN" NodeEnd="AN" NodeStart="ANI" Type="URBAN">
       <ots:Straight/>
@@ -208,10 +210,12 @@
     <ots:Link Id="CN-CNI" NodeEnd="CNI" NodeStart="CN" Type="URBAN">
       <ots:Straight/>
       <ots:DefinedLayout>2lane</ots:DefinedLayout>
-      <ots:TrafficLight Id="C1" Lane="lane1" Position="275m"/>
-      <ots:TrafficLight Id="C2" Lane="lane2" Position="275m">
-        <ots:TurnOnRed>BEI</ots:TurnOnRed>
-      </ots:TrafficLight>
+      <ots:TrafficLights Position="275m">
+        <ots:TrafficLight Id="C1" Lane="lane1"/>
+        <ots:TrafficLight Id="C2" Lane="lane2">
+          <ots:TurnOnRed>BEI</ots:TurnOnRed>
+        </ots:TrafficLight>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="CSI-CS" NodeEnd="CS" NodeStart="CSI" Type="URBAN">
       <ots:Straight/>
@@ -232,12 +236,14 @@
     <ots:Link Id="BWT2-BWI" NodeEnd="BWI" NodeStart="BWT2" Type="URBAN">
       <ots:Straight/>
       <ots:DefinedLayout>4lane</ots:DefinedLayout>
-      <ots:TrafficLight Id="B1" Lane="lane1" Position="55.0 m"/>
-      <ots:TrafficLight Id="B2" Lane="lane2" Position="55.0 m"/>
-      <ots:TrafficLight Id="B3" Lane="lane3" Position="55.0 m"/>
-      <ots:TrafficLight Id="B4" Lane="lane4" Position="55.0 m">
-        <ots:TurnOnRed>ANI</ots:TurnOnRed>
-      </ots:TrafficLight>
+      <ots:TrafficLights Position="55.0 m">
+        <ots:TrafficLight Id="B1" Lane="lane1"/>
+        <ots:TrafficLight Id="B2" Lane="lane2"/>
+        <ots:TrafficLight Id="B3" Lane="lane3"/>
+        <ots:TrafficLight Id="B4" Lane="lane4">
+          <ots:TurnOnRed>ANI</ots:TurnOnRed>
+        </ots:TrafficLight>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="DET-DET2" NodeEnd="DET2" NodeStart="DET" Type="URBAN">
       <ots:Straight/>
@@ -246,12 +252,14 @@
     <ots:Link Id="DET2-DEI" NodeEnd="DEI" NodeStart="DET2" Type="URBAN">
       <ots:Straight/>
       <ots:DefinedLayout>4lane</ots:DefinedLayout>
-      <ots:TrafficLight Id="D1" Lane="lane1" Position="55.0 m"/>
-      <ots:TrafficLight Id="D2" Lane="lane2" Position="55.0 m"/>
-      <ots:TrafficLight Id="D3" Lane="lane3" Position="55.0 m"/>
-      <ots:TrafficLight Id="D4" Lane="lane4" Position="55.0 m">
-        <ots:TurnOnRed>CSI</ots:TurnOnRed>
-      </ots:TrafficLight>
+      <ots:TrafficLights Position="55.0 m">
+        <ots:TrafficLight Id="D1" Lane="lane1"/>
+        <ots:TrafficLight Id="D2" Lane="lane2"/>
+        <ots:TrafficLight Id="D3" Lane="lane3"/>
+        <ots:TrafficLight Id="D4" Lane="lane4">
+          <ots:TurnOnRed>CSI</ots:TurnOnRed>
+        </ots:TrafficLight>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="ASI-DWI" NodeEnd="DWI" NodeStart="ASI" OffsetEnd="-1.75m" OffsetStart="-1.75m" Priority="YIELD" Type="URBAN">
       <ots:Bezier/>

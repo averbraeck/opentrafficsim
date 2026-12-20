@@ -92,6 +92,7 @@ import org.opentrafficsim.xml.generated.StripeElements.Gap;
 import org.opentrafficsim.xml.generated.StripeType;
 import org.opentrafficsim.xml.generated.TemporalSpeedLimit;
 import org.opentrafficsim.xml.generated.TrafficLightType;
+import org.opentrafficsim.xml.generated.TrafficLightsType;
 
 import nl.tudelft.simulation.dsol.SimRuntimeException;
 
@@ -351,8 +352,8 @@ public final class NetworkParser
             }
 
             // Resolve the LaneType for every lane. Lanes without a defined type derive their type from the LinkType.
-            for (Link.RoadLayout.Lane laneTag : ParseUtil
-                    .getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(), Link.RoadLayout.Lane.class))
+            for (Link.RoadLayout.Lane laneTag : ParseUtil.getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(),
+                    Link.RoadLayout.Lane.class))
             {
                 applyLaneChoice(laneTag, csl.getType(), definitions, eval, laneTypes, overruleSpeedLimits, virtualLaneTypes);
             }
@@ -370,8 +371,8 @@ public final class NetworkParser
             // Stripe
             OffsetCurve2d designLine = designLines.get(xmlLink.getId());
             CurveFlattener flattener = flatteners.get(xmlLink.getId());
-            for (Link.RoadLayout.Stripe stripeTag : ParseUtil
-                    .getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(), Link.RoadLayout.Stripe.class))
+            for (Link.RoadLayout.Stripe stripeTag : ParseUtil.getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(),
+                    Link.RoadLayout.Stripe.class))
             {
                 CseData cseData = cseDataList.get(cseTagMap.get(stripeTag));
                 makeStripe(csl, designLine, flattener, cseData.centerOffsetStart, cseData.centerOffsetEnd, stripeTag, cseList,
@@ -449,19 +450,24 @@ public final class NetworkParser
                 }
             }
 
-            // TrafficLight
-            for (TrafficLightType trafficLight : xmlLink.getTrafficLight())
+            // TrafficLights; the group fixes the position along the link, each child identifies its lane
+            for (TrafficLightsType trafficLights : xmlLink.getTrafficLights())
             {
-                String laneId = trafficLight.getLane().get(eval);
-                Throw.when(!lanes.containsKey(laneId), NetworkException.class,
-                        "Link: %s, TrafficLight with id %s on Lane %s - Lane not found", xmlLink.getId(), trafficLight.getId(),
-                        laneId);
-                Lane lane = lanes.get(laneId);
-                Length position = ParseUtil.parseLengthBeginEnd(trafficLight.getPosition().get(eval), lane.getLength());
-                TrafficLight obj = new TrafficLight(trafficLight.getId(), lane, position);
-                for (StringType nodeId : trafficLight.getTurnOnRed())
+                Length groupPosition = ParseUtil.parseLengthBeginEnd(trafficLights.getPosition().get(eval), csl.getLength());
+                double positionFraction = csl.getLength().si == 0.0 ? 0.0 : groupPosition.si / csl.getLength().si;
+                for (TrafficLightType trafficLight : trafficLights.getTrafficLight())
                 {
-                    obj.addTurnOnRed(getNode(otsNetwork, nodeId.get(eval)));
+                    String laneId = trafficLight.getLane().get(eval);
+                    Throw.when(!lanes.containsKey(laneId), NetworkException.class,
+                            "Link: %s, TrafficLight with id %s on Lane %s - Lane not found", xmlLink.getId(),
+                            trafficLight.getId(), laneId);
+                    Lane lane = lanes.get(laneId);
+                    Length position = Length.ofSI(positionFraction * lane.getLength().si);
+                    TrafficLight obj = new TrafficLight(trafficLight.getId(), lane, position);
+                    for (StringType nodeId : trafficLight.getTurnOnRed())
+                    {
+                        obj.addTurnOnRed(getNode(otsNetwork, nodeId.get(eval)));
+                    }
                 }
             }
         }
@@ -581,8 +587,8 @@ public final class NetworkParser
         for (LaneOverride laneOverride : xmlLink.getLaneOverride())
         {
             String laneId = laneOverride.getLane().get(eval);
-            for (Link.RoadLayout.Lane lane : ParseUtil
-                    .getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(), Link.RoadLayout.Lane.class))
+            for (Link.RoadLayout.Lane lane : ParseUtil.getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(),
+                    Link.RoadLayout.Lane.class))
             {
                 if (!lane.getId().equals(laneId))
                 {
@@ -712,8 +718,8 @@ public final class NetworkParser
         for (StripeOverride stripeOverride : xmlLink.getStripeOverride())
         {
             String stripeId = stripeOverride.getStripe().get(eval);
-            for (Link.RoadLayout.Stripe stripe : ParseUtil
-                    .getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(), Link.RoadLayout.Stripe.class))
+            for (Link.RoadLayout.Stripe stripe : ParseUtil.getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(),
+                    Link.RoadLayout.Stripe.class))
             {
                 if (!stripe.getId().equals(stripeId))
                 {
@@ -750,8 +756,8 @@ public final class NetworkParser
     private static void setAllStripesCustom(final Link.RoadLayout roadLayoutTag, final Map<String, StripeType> stripes,
             final Eval eval) throws XmlParserException
     {
-        for (Link.RoadLayout.Stripe stripe : ParseUtil
-                .getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(), Link.RoadLayout.Stripe.class))
+        for (Link.RoadLayout.Stripe stripe : ParseUtil.getObjectsOfType(roadLayoutTag.getStripeOrLaneOrShoulder(),
+                Link.RoadLayout.Stripe.class))
         {
             if (stripe.getDefinedStripe() != null)
             {

@@ -187,10 +187,11 @@ final class MapLinkEditActions
 
     /**
      * Assign children that are located along a link to the correct part after the link has been split. Any direct child of the
-     * link with both a {@code Lane} and a {@code Position} attribute is considered, e.g. {@code TrafficLight} and
-     * {@code TrafficLightSensor}. Children at or beyond the split location remain on the duplicated link representing the
-     * latter part, with their {@code Position} recalculated for that part. Children before the split location remain on the
-     * original link. This method is generic in the child type; no specific child names are used.
+     * link with a {@code Position} attribute and either a {@code Lane} attribute or lane-based descendants is considered, e.g.
+     * {@code TrafficLight}, {@code TrafficLightSensor} or a {@code TrafficLights} group. Positioned children at or beyond the
+     * split location remain on the duplicated link representing the latter part, with their {@code Position} recalculated for
+     * that part. Positioned children before the split location remain on the original link. This method is generic in the
+     * child type; no specific element names are used.
      * @param linkNode original link node, representing the former part
      * @param newLink duplicate of the original link node, representing the latter part
      * @param splitFraction fractional location of the split on the original link
@@ -429,8 +430,8 @@ final class MapLinkEditActions
     }
 
     /**
-     * Moves positioned children of the downstream link to the upstream link, adapts their positions to the merged link and
-     * shifts references to the moved children to the remaining link ID.
+     * Moves positioned children or child groups of the downstream link to the upstream link, adapts their positions to the
+     * merged link and shifts references to the moved children to the remaining link ID.
      * @param upstream link node that remains after the merge
      * @param downstream link node that is removed
      * @param upstreamLength length of the upstream link
@@ -551,22 +552,40 @@ final class MapLinkEditActions
     }
 
     /**
-     * Returns all direct positioned children of the given link node, i.e. children that have both a {@code Lane} and a
-     * {@code Position} attribute.
+     * Returns all direct positioned children of the given link node. A positioned child either carries both a {@code Lane} and
+     * a {@code Position} attribute itself, or is a group that carries {@code Position} and contains lane-based children. This
+     * is generic in the child or group type; no specific element names are used.
      * @param linkNode link node
-     * @return positioned children of the link node
+     * @return positioned children or groups of the link node
      */
     private static List<XsdTreeNode> findPositionedLinkChildren(final XsdTreeNode linkNode)
     {
         List<XsdTreeNode> children = new ArrayList<>();
         for (XsdTreeNode child : linkNode.getChildren())
         {
-            if (child.hasAttribute("Lane") && child.hasAttribute("Position"))
+            if (child.hasAttribute("Position") && (child.hasAttribute("Lane") || hasLaneChildren(child)))
             {
                 children.add(child);
             }
         }
         return children;
+    }
+
+    /**
+     * Returns whether a node contains a child with a {@code Lane} attribute.
+     * @param node node to search
+     * @return whether a descendant with a {@code Lane} attribute exists
+     */
+    private static boolean hasLaneChildren(final XsdTreeNode node)
+    {
+        for (XsdTreeNode child : node.getChildren())
+        {
+            if (child.hasAttribute("Lane"))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

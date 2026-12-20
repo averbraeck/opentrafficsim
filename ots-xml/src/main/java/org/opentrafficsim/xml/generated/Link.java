@@ -189,7 +189,7 @@ import org.opentrafficsim.xml.bindings.types.StringType;
  *             </element>
  *           </sequence>
  *         </choice>
- *         <element name="TrafficLight" type="{http://www.opentrafficsim.org/ots}TrafficLightType" maxOccurs="unbounded" minOccurs="0"/>
+ *         <element name="TrafficLights" type="{http://www.opentrafficsim.org/ots}TrafficLightsType" maxOccurs="unbounded" minOccurs="0"/>
  *         <element name="TrafficLightSensor" type="{http://www.opentrafficsim.org/ots}TrafficLightDetectorType" maxOccurs="unbounded" minOccurs="0"/>
  *       </sequence>
  *       <attribute name="Id" use="required" type="{http://www.opentrafficsim.org/ots}IdType" />
@@ -219,7 +219,7 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     "definedLayout",
     "laneOverride",
     "stripeOverride",
-    "trafficLight",
+    "trafficLights",
     "trafficLightSensor"
 })
 @XmlRootElement(name = "Link")
@@ -247,8 +247,8 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     protected List<Link.LaneOverride> laneOverride;
     @XmlElement(name = "StripeOverride")
     protected List<Link.StripeOverride> stripeOverride;
-    @XmlElement(name = "TrafficLight")
-    protected List<TrafficLightType> trafficLight;
+    @XmlElement(name = "TrafficLights")
+    protected List<TrafficLightsType> trafficLights;
     @XmlElement(name = "TrafficLightSensor")
     protected List<TrafficLightDetectorType> trafficLightSensor;
     @XmlAttribute(name = "Id", required = true)
@@ -511,35 +511,35 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     }
 
     /**
-     * Gets the value of the trafficLight property.
+     * Gets the value of the trafficLights property.
      * 
      * <p>This accessor method returns a reference to the live list,
      * not a snapshot. Therefore any modification you make to the
      * returned list will be present inside the JAXB object.
-     * This is why there is not a <CODE>set</CODE> method for the trafficLight property.</p>
+     * This is why there is not a <CODE>set</CODE> method for the trafficLights property.</p>
      * 
      * <p>
      * For example, to add a new item, do as follows:
      * </p>
      * <pre>
-     * getTrafficLight().add(newItem);
+     * getTrafficLights().add(newItem);
      * </pre>
      * 
      * 
      * <p>
      * Objects of the following type(s) are allowed in the list
-     * {@link TrafficLightType }
+     * {@link TrafficLightsType }
      * </p>
      * 
      * 
      * @return
-     *     The value of the trafficLight property.
+     *     The value of the trafficLights property.
      */
-    public List<TrafficLightType> getTrafficLight() {
-        if (trafficLight == null) {
-            trafficLight = new ArrayList<>();
+    public List<TrafficLightsType> getTrafficLights() {
+        if (trafficLights == null) {
+            trafficLights = new ArrayList<>();
         }
-        return this.trafficLight;
+        return this.trafficLights;
     }
 
     /**

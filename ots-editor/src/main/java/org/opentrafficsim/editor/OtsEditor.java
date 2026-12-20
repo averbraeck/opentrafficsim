@@ -791,6 +791,13 @@ public class OtsEditor extends AppearanceApplication implements EventProducer, O
         int rootIndex = nodePath.indexOf(root);
         if (rootIndex < 0)
         {
+            if (!scroll)
+            {
+                // not part of current tree route and !scroll means we do not want to alter the shown tree
+                return;
+            }
+            ((XsdTreeTableModel) this.treeTable.getTree().getModel()).setRoot(null);
+            EdtQueue.invokeLater(() -> show(node, attribute, scroll));
             return;
         }
         if (rootIndex > 0)

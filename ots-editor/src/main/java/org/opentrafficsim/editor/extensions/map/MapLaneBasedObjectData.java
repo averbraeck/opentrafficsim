@@ -8,10 +8,13 @@ import org.djutils.draw.bounds.Bounds2d;
 import org.djutils.draw.line.PolyLine2d;
 import org.djutils.draw.line.Polygon2d;
 import org.djutils.draw.point.DirectedPoint2d;
+import org.djutils.draw.point.Point2d;
 import org.djutils.event.Event;
 import org.djutils.event.EventListener;
 import org.djutils.event.reference.ReferenceType;
 import org.opentrafficsim.animation.road.AbstractLineAnimation.LaneBasedObjectData;
+import org.opentrafficsim.base.geometry.FractionalProjectionHelper.FractionalFallback;
+import org.opentrafficsim.base.geometry.OtsLine2d;
 import org.opentrafficsim.base.geometry.OtsShape;
 import org.opentrafficsim.editor.OtsEditor;
 import org.opentrafficsim.editor.XsdTreeNode;
@@ -35,6 +38,9 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
 
     /** Id. */
     private String id = "";
+
+    /** Node that carries the Position attribute; this is the parent for grouped lane-based objects. */
+    private final XsdTreeNode positionNode;
 
     /** Lane. */
     private String lane;
@@ -81,10 +87,17 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
     public MapLaneBasedObjectData(final EditorMap map, final XsdTreeNode node, final OtsEditor editor)
     {
         super(map, node, editor);
+        XsdTreeNode parent = getNode().getParent();
+        this.positionNode =
+                !getNode().hasAttribute("Position") && parent != null && parent.hasAttribute("Position") ? parent : getNode();
         this.lastLinkNode =
                 getNode().hasAttribute("Link") ? new CoupledNodeRef(getNode(), "Link", "Link", getEval(), this::linkNodeChanged)
-                        : CoupledNodeRef.forParent(getNode(), this::linkNodeChanged);
+                        : CoupledNodeRef.forParent(this.positionNode, this::linkNodeChanged);
         getNode().addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
+        if (this.positionNode != getNode())
+        {
+            this.positionNode.addListener(this, XsdTreeNode.ATTRIBUTE_CHANGED, ReferenceType.WEAK);
+        }
         if (getNode().isActive())
         {
             if (getNode().isIdentifiable())
@@ -93,8 +106,27 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             }
             linkNodeChanged(this.lastLinkNode.get().orElse(null));
             notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Lane", null}));
-            notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {getNode(), "Position", null}));
+            notify(new Event(XsdTreeNode.ATTRIBUTE_CHANGED, new Object[] {this.positionNode, "Position", null}));
         }
+    }
+
+    /**
+     * Returns the node that carries the Position attribute. This is the grouped parent for grouped lane-based objects, and the
+     * data node itself for direct lane-based objects.
+     * @return node that carries the Position attribute
+     */
+    public XsdTreeNode getPositionNode()
+    {
+        return this.positionNode;
+    }
+
+    /**
+     * Returns whether this object is part of a group, i.e. its Position is carried by a parent node.
+     * @return whether this object is part of a group
+     */
+    public boolean isGrouped()
+    {
+        return this.positionNode != getNode();
     }
 
     /**
@@ -127,6 +159,10 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
         this.destroyed = true;
         super.destroy();
         getNode().removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+        if (this.positionNode != getNode())
+        {
+            this.positionNode.removeListener(this, XsdTreeNode.ATTRIBUTE_CHANGED);
+        }
         this.lastLinkNode.close();
         if (this.lastLinkData != null)
         {
@@ -214,7 +250,8 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             this.id = getNode().getId() == null ? "" : getNode().getId();
         }
         Adapters.executeForAttribute((v) -> this.lane = v, getNode(), "Lane", String.class, this::setInvalid);
-        Adapters.executeForAttribute((v) -> this.position = v, getNode(), "Position", LengthBeginEnd.class, this::setInvalid);
+        Adapters.executeForAttribute((v) -> this.position = v, this.positionNode, "Position", LengthBeginEnd.class,
+                this::setInvalid);
         setLocation();
         getMap().update();
     }
@@ -228,20 +265,22 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
         }
         if (event.getType().equals(XsdTreeNode.ATTRIBUTE_CHANGED))
         {
-            String attribute = (String) ((Object[]) event.getContent())[1];
-            String value = getNode().getAttributeValueOrDefault(attribute);
-            if ("Id".equals(attribute))
+            Object[] content = (Object[]) event.getContent();
+            XsdTreeNode source = (XsdTreeNode) content[0];
+            String attribute = (String) content[1];
+            if (source == getNode() && "Id".equals(attribute))
             {
+                String value = getNode().getAttributeValueOrDefault(attribute);
                 this.id = value == null ? "" : value;
             }
-            else if ("Lane".equals(attribute))
+            else if (source == getNode() && "Lane".equals(attribute))
             {
                 Adapters.executeForAttribute((v) -> this.lane = v, getNode(), "Lane", String.class, this::setInvalid);
                 setLocation();
             }
-            else if ("Position".equals(attribute))
+            else if (source == this.positionNode && "Position".equals(attribute))
             {
-                Adapters.executeForAttribute((v) -> this.position = v, getNode(), "Position", LengthBeginEnd.class,
+                Adapters.executeForAttribute((v) -> this.position = v, this.positionNode, "Position", LengthBeginEnd.class,
                         this::setInvalid);
                 setLocation();
             }
@@ -280,6 +319,69 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
     }
 
     /**
+     * Return center line of the coupled link.
+     * @return center line of the coupled link
+     */
+    public Optional<PolyLine2d> getLinkCenterLine()
+    {
+        XsdTreeNode linkNode = this.lastLinkNode.get().orElse(null);
+        if (linkNode == null)
+        {
+            return Optional.empty();
+        }
+        Optional<MapData> linkDataOptional = getMap().getData(linkNode);
+        if (linkDataOptional.orElse(null) instanceof MapLinkData linkData)
+        {
+            return Optional.of(linkData.getCenterLine());
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Return the line on which the Position attribute is expressed. This is the link center line for grouped objects, and the
+     * lane center line otherwise.
+     * @return line on which the Position attribute is expressed
+     */
+    public Optional<PolyLine2d> getPositionCenterLine()
+    {
+        return isGrouped() ? getLinkCenterLine() : getLaneCenterLine();
+    }
+
+    /**
+     * Return the location on the line on which the Position attribute is expressed. This is on the link center line for grouped
+     * objects, and on the lane center line otherwise.
+     * @return location on the line on which the Position attribute is expressed
+     */
+    public Optional<DirectedPoint2d> getPositionLocation()
+    {
+        Optional<PolyLine2d> centerLine = getPositionCenterLine();
+        if (centerLine.isEmpty() || this.positionFromStart == null)
+        {
+            return Optional.empty();
+        }
+        return Optional.of(centerLine.get().getLocationExtended(this.positionFromStart.si));
+    }
+
+    /**
+     * Projects a point on the link center line to a lane center line using fractional projection. This preserves the lateral
+     * projection used by the network geometry rather than scaling by center-line lengths.
+     * @param laneCenterLine lane center line
+     * @param linkData link data providing start/end directions
+     * @param point point on the link center line
+     * @return fractional position on the lane center line
+     */
+    private static double projectOnLane(final PolyLine2d laneCenterLine, final MapLinkData linkData, final Point2d point)
+    {
+        if (laneCenterLine instanceof OtsLine2d otsLine2d)
+        {
+            return otsLine2d.projectFractionalAt(linkData.getStartDirection(), linkData.getEndDirection(), point.x, point.y,
+                    FractionalFallback.ENDPOINT);
+        }
+        // Fallback for non-Ots center lines.
+        return laneCenterLine.projectOrthogonalFractionalExtended(point);
+    }
+
+    /**
      * Set the location from the coordinate and direction. Notify when invalid or valid.
      */
     private void setLocation()
@@ -303,12 +405,30 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             setInvalid();
             return;
         }
-        this.positionFromStart =
-                ParseUtil.parseLengthBeginEnd(this.position, Length.ofSI(laneData.getCenterLine().getLength()));
+        PolyLine2d laneCenterLine = laneData.getCenterLine();
+        Length positionOnLane;
+        if (isGrouped())
+        {
+            Optional<PolyLine2d> linkCenterLine = getLinkCenterLine();
+            double linkLength = linkCenterLine.map(PolyLine2d::getLength).orElse(0.0);
+            if (linkLength <= 0.0)
+            {
+                setInvalid();
+                return;
+            }
+            this.positionFromStart = ParseUtil.parseLengthBeginEnd(this.position, Length.ofSI(linkLength));
+            DirectedPoint2d linkPoint = linkCenterLine.get().getLocationExtended(this.positionFromStart.si);
+            positionOnLane = Length.ofSI(projectOnLane(laneCenterLine, linkData, linkPoint) * laneCenterLine.getLength());
+        }
+        else
+        {
+            this.positionFromStart = ParseUtil.parseLengthBeginEnd(this.position, Length.ofSI(laneCenterLine.getLength()));
+            positionOnLane = this.positionFromStart;
+        }
 
-        this.laneWidth = laneData.getWidth(this.positionFromStart);
+        this.laneWidth = laneData.getWidth(positionOnLane);
         double w45 = 0.45 * getLaneWidth().si;
-        DirectedPoint2d point = laneData.getCenterLine().getLocationExtended(this.positionFromStart.si);
+        DirectedPoint2d point = laneCenterLine.getLocationExtended(positionOnLane.si);
         this.location = new DirectedPoint2d(point.x, point.y, point.dirZ);
         this.line = new PolyLine2d(new double[] {0.0, 0.0}, new double[] {-w45, w45});
         this.relativeContour = new Polygon2d(PolyLine2d.concatenate(this.line, this.line.reverse()).getPointList());

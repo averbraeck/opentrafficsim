@@ -11,7 +11,9 @@ import org.opentrafficsim.core.dsol.OtsSimulator;
 import org.opentrafficsim.core.dsol.OtsSimulatorInterface;
 import org.opentrafficsim.core.network.Link;
 import org.opentrafficsim.core.perception.HistoryManagerDevs;
+import org.opentrafficsim.road.network.CrossSectionLink;
 import org.opentrafficsim.road.network.RoadNetwork;
+import org.opentrafficsim.road.network.object.trafficlight.TrafficLight;
 
 import nl.tudelft.simulation.dsol.SimRuntimeException;
 
@@ -58,6 +60,12 @@ public final class ParserTest
         assertEquals("BLW", wwc.getStartNode().getId());
         assertEquals("BLWC", wwc.getEndNode().getId());
         assertEquals(300.0 - 18.8, wwc.getLength().si, 0.001);
+
+        // test grouped traffic light
+        TrafficLight trafficLight = (TrafficLight) ((CrossSectionLink) wwc).getLanes().get(0).getLaneBasedObjects().stream()
+                .filter(TrafficLight.class::isInstance).findFirst().orElseThrow();
+        assertEquals("TL-WWC", trafficLight.getId());
+        assertEquals(10.0, trafficLight.getLongitudinalPosition().si, 0.001);
     }
 
     /**

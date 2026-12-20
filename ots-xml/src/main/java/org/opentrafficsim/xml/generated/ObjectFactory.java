@@ -1213,13 +1213,13 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
     }
 
     /**
-     * Create an instance of {@link TrafficLightType }
+     * Create an instance of {@link TrafficLightsType }
      * 
      * @return
-     *     the new instance of {@link TrafficLightType }
+     *     the new instance of {@link TrafficLightsType }
      */
-    public TrafficLightType createTrafficLightType() {
-        return new TrafficLightType();
+    public TrafficLightsType createTrafficLightsType() {
+        return new TrafficLightsType();
     }
 
     /**
@@ -1540,6 +1540,16 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
      */
     public FullerSummative createFullerSummative() {
         return new FullerSummative();
+    }
+
+    /**
+     * Create an instance of {@link TrafficLightType }
+     * 
+     * @return
+     *     the new instance of {@link TrafficLightType }
+     */
+    public TrafficLightType createTrafficLightType() {
+        return new TrafficLightType();
     }
 
     /**

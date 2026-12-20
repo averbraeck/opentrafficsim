@@ -231,8 +231,10 @@
     <ots:Link Id="SEXITS2" NodeEnd="S2" NodeStart="SEXIT" OffsetEnd="-5.25m" Type="URBAN">
       <ots:Straight />
       <ots:DefinedLayout>2LANELC</ots:DefinedLayout>
-      <ots:TrafficLight Id="LEFT" Lane="LEFT" Position="150m" />
-      <ots:TrafficLight Id="RIGHT" Lane="RIGHT" Position="150m" />
+      <ots:TrafficLights Position="150m">
+        <ots:TrafficLight Id="LEFT" Lane="LEFT" />
+        <ots:TrafficLight Id="RIGHT" Lane="RIGHT" />
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Node Coordinate="(29.0000,5.2500)" Direction="180.0000 deg(E)" Id="EENTER" />
     <ots:Node Coordinate="(29.0000,-1.7500)" Direction="360.0000 deg(E)" Id="EEXIT" />

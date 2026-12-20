@@ -25,7 +25,7 @@ public class MapTrafficLightData extends MapLaneBasedObjectData implements Traff
     /**
      * Constructor.
      * @param map map.
-     * @param node node Ots.Network.Link.TrafficLight.
+     * @param node node Ots.Network.Link.TrafficLights.TrafficLight.
      * @param editor editor.
      */
     public MapTrafficLightData(final EditorMap map, final XsdTreeNode node, final OtsEditor editor)

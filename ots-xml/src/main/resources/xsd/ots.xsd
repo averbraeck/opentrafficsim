@@ -454,9 +454,9 @@
       <xsd:field xpath="@Type" />
     </xsd:keyref>
 
-    <!-- TrafficLight.TurnOnRed = Node.Id -->
+    <!-- TrafficLights.TrafficLight.TurnOnRed = Node.Id -->
     <xsd:keyref name="turnOnRedIdRef" refer="ots:nodeKey">
-      <xsd:selector xpath="ots:Network/ots:Link/ots:TrafficLight/ots:TurnOnRed" />
+      <xsd:selector xpath="ots:Network/ots:Link/ots:TrafficLights/ots:TrafficLight/ots:TurnOnRed" />
       <xsd:field xpath="." />
     </xsd:keyref>
 

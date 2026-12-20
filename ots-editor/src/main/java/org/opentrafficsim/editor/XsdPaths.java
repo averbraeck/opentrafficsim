@@ -46,8 +46,11 @@ public final class XsdPaths
     /** Link path. */
     public static final String LINK = NETWORK + ".Link";
 
+    /** Grouped lane-based objects path. */
+    public static final String TRAFFIC_LIGHTS = LINK + ".TrafficLights";
+
     /** Traffic light path. */
-    public static final String TRAFFIC_LIGHT = LINK + ".TrafficLight";
+    public static final String TRAFFIC_LIGHT = TRAFFIC_LIGHTS + ".TrafficLight";
 
     /** Polyline coordinate path. */
     public static final String POLYLINE_COORDINATE = LINK + ".PolyLine.Coordinate";

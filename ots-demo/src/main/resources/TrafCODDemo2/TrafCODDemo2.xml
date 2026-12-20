@@ -162,9 +162,11 @@
     <ots:Link Id="N2NC" NodeEnd="NC" NodeStart="N2" Type="STREET">
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
-      <ots:TrafficLight Id="10" Lane="FORWARD3" Position="END-0.00m"/>
-      <ots:TrafficLight Id="11" Lane="FORWARD2" Position="END-0.00m"/>
-      <ots:TrafficLight Id="12" Lane="FORWARD1" Position="END-0.00m"/>
+      <ots:TrafficLights Position="END-0.00m">
+        <ots:TrafficLight Id="10" Lane="FORWARD3"/>
+        <ots:TrafficLight Id="11" Lane="FORWARD2"/>
+        <ots:TrafficLight Id="12" Lane="FORWARD1"/>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="EE1" NodeEnd="E1" NodeStart="E" Type="STREET">
       <ots:Straight/>
@@ -177,9 +179,11 @@
     <ots:Link Id="E2EC" NodeEnd="EC" NodeStart="E2" Type="STREET">
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
-      <ots:TrafficLight Id="01" Lane="FORWARD3" Position="END-0.00m"/>
-      <ots:TrafficLight Id="02" Lane="FORWARD2" Position="END-0.00m"/>
-      <ots:TrafficLight Id="03" Lane="FORWARD1" Position="END-0.00m"/>
+      <ots:TrafficLights Position="END-0.00m">
+        <ots:TrafficLight Id="01" Lane="FORWARD3"/>
+        <ots:TrafficLight Id="02" Lane="FORWARD2"/>
+        <ots:TrafficLight Id="03" Lane="FORWARD1"/>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="SS1" NodeEnd="S1" NodeStart="S" Type="STREET">
       <ots:Straight/>
@@ -192,9 +196,11 @@
     <ots:Link Id="S2SC" NodeEnd="SC" NodeStart="S2" Type="STREET">
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
-      <ots:TrafficLight Id="04" Lane="FORWARD3" Position="END-0.00m"/>
-      <ots:TrafficLight Id="05" Lane="FORWARD2" Position="END-0.00m"/>
-      <ots:TrafficLight Id="06" Lane="FORWARD1" Position="END-0.00m"/>
+      <ots:TrafficLights Position="END-0.00m">
+        <ots:TrafficLight Id="04" Lane="FORWARD3"/>
+        <ots:TrafficLight Id="05" Lane="FORWARD2"/>
+        <ots:TrafficLight Id="06" Lane="FORWARD1"/>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="WW1" NodeEnd="W1" NodeStart="W" Type="STREET">
       <ots:Straight/>
@@ -207,9 +213,11 @@
     <ots:Link Id="W2WC" NodeEnd="WC" NodeStart="W2" Type="STREET">
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
-      <ots:TrafficLight Id="07" Lane="FORWARD3" Position="END-0.00m"/>
-      <ots:TrafficLight Id="08" Lane="FORWARD2" Position="END-0.00m"/>
-      <ots:TrafficLight Id="09" Lane="FORWARD1" Position="END-0.00m"/>
+      <ots:TrafficLights Position="END-0.00m">
+        <ots:TrafficLight Id="07" Lane="FORWARD3"/>
+        <ots:TrafficLight Id="08" Lane="FORWARD2"/>
+        <ots:TrafficLight Id="09" Lane="FORWARD1"/>
+      </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="ECNC" NodeEnd="NCO" NodeStart="EC" OffsetEnd="0m" OffsetStart="-6.6m" Type="STREET">
       <ots:Bezier/>

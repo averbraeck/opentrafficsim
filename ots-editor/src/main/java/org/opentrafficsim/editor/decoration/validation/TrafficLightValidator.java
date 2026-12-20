@@ -38,7 +38,7 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
     /** All nodes bing validated. */
     private final Set<XsdTreeNode> validatingNodes = new LinkedHashSet<>();
 
-    /** SignalGroup.TrafficLight to Link.TrafficLight coupling. */
+    /** SignalGroup.TrafficLight to Link.TrafficLights.TrafficLight coupling. */
     private final Map<XsdTreeNode, XsdTreeNode> coupledNodes = new LinkedHashMap<>();
 
     /** Boolean supplier with logic on when to ignore validation. */
@@ -141,15 +141,12 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
                 removeCoupling(node);
                 return Optional.of("Unable to find traffic light due to missing Lane value.");
             }
-            for (XsdTreeNode child : linkNode.get().getChildren())
+            for (XsdTreeNode child : findLinkTrafficLights(linkNode.get()))
             {
-                if (child.getNodeName().equals("TrafficLight") && child.isActive() && lane.equals(lane(child)))
+                if (lane.equals(lane(child)) && trafficLightId.equals(child.getId()))
                 {
-                    if (trafficLightId.equals(child.getId()))
-                    {
-                        addCoupling(node, child);
-                        return Optional.empty();
-                    }
+                    addCoupling(node, child);
+                    return Optional.empty();
                 }
             }
             removeCoupling(node);
@@ -171,9 +168,9 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
             if (lane != null)
             {
                 List<String> options = new ArrayList<>();
-                for (XsdTreeNode child : linkNode.get().getChildren())
+                for (XsdTreeNode child : findLinkTrafficLights(linkNode.get()))
                 {
-                    if (child.getNodeName().equals("TrafficLight") && child.isActive() && lane.equals(lane(child)))
+                    if (lane.equals(lane(child)))
                     {
                         options.add(child.getId());
                     }
@@ -182,6 +179,34 @@ public class TrafficLightValidator extends AbstractNodeDecoratorRemove implement
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Returns the active traffic lights below a link, irrespective of the grouping element that holds them.
+     * @param linkNode link node
+     * @return active traffic light nodes below the link
+     */
+    private static List<XsdTreeNode> findLinkTrafficLights(final XsdTreeNode linkNode)
+    {
+        List<XsdTreeNode> result = new ArrayList<>();
+        for (XsdTreeNode child : linkNode.getChildren())
+        {
+            if (!child.isActive())
+            {
+                continue;
+            }
+            if (child.getPathString().equals(XsdPaths.TRAFFIC_LIGHTS))
+            {
+                for (XsdTreeNode trafficLight : child.getChildren())
+                {
+                    if (trafficLight.isActive() && trafficLight.getPathString().equals(XsdPaths.TRAFFIC_LIGHT))
+                    {
+                        result.add(trafficLight);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     /**

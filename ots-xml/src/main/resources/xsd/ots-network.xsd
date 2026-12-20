@@ -185,7 +185,18 @@
           </xsd:sequence>
         </xsd:choice>
 
-        <xsd:element name="TrafficLight" type="ots:TrafficLightType" minOccurs="0" maxOccurs="unbounded" />
+        <xsd:element name="TrafficLights" type="ots:TrafficLightsType" minOccurs="0" maxOccurs="unbounded">
+          <!-- Each TrafficLight Id is unique within its TrafficLights group. -->
+          <xsd:key name="trafficLightsTrafficLightIdKey">
+            <xsd:selector xpath="ots:TrafficLight" />
+            <xsd:field xpath="@Id" />
+          </xsd:key>
+          <!-- Each TrafficLights group contains at most one TrafficLight per Lane. -->
+          <xsd:key name="trafficLightsTrafficLightLaneKey">
+            <xsd:selector xpath="ots:TrafficLight" />
+            <xsd:field xpath="@Lane" />
+          </xsd:key>
+        </xsd:element>
         <xsd:element name="TrafficLightSensor" type="ots:TrafficLightDetectorType" minOccurs="0"
           maxOccurs="unbounded" />
 
@@ -202,13 +213,6 @@
       <xsd:attribute name="ConflictId" type="ots:string" use="optional" />
 
     </xsd:complexType>
-
-    <!-- Link.TrafficLight.{Id|Lane} key -->
-    <xsd:key name="linkTrafficLightKey">
-      <xsd:selector xpath="ots:TrafficLight" />
-      <xsd:field xpath="@Id" />
-      <xsd:field xpath="@Lane" />
-    </xsd:key>
 
     <!-- Link.LaneOverride.Lane key -->
     <xsd:key name="linkLaneOverrideKey">
@@ -272,7 +276,26 @@
   <!-- ================================================= TYPES ========================================== -->
   <!-- ================================================================================================== -->
 
-  <!-- LINK plus TRAFFICLIGHT.ID should be unique. -->
+  <!-- Base type for a group of lane-based objects at a single position along a link. Concrete group types define which
+       object elements may occur in the group, so objects of different types cannot be mixed in one group. -->
+  <xsd:complexType name="LaneBasedObjectGroupType" abstract="true">
+    <xsd:annotation>
+      <xsd:documentation xml:lang="en">A group of objects on each lane, or on a sub-set of the lanes, at a link position.
+        The Position applies to the group; the Lane of each contained object identifies the lane it applies to.
+      </xsd:documentation>
+    </xsd:annotation>
+    <xsd:attribute name="Position" type="ots:LengthBeginEndType" use="required" />
+  </xsd:complexType>
+
+  <xsd:complexType name="TrafficLightsType">
+    <xsd:complexContent>
+      <xsd:extension base="ots:LaneBasedObjectGroupType">
+        <xsd:sequence>
+          <xsd:element name="TrafficLight" type="ots:TrafficLightType" minOccurs="1" maxOccurs="unbounded" />
+        </xsd:sequence>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
 
   <xsd:complexType name="TrafficLightType">
     <xsd:sequence>
@@ -280,7 +303,6 @@
     </xsd:sequence>
     <xsd:attribute name="Id" type="ots:IdType" use="required" />
     <xsd:attribute name="Lane" type="ots:string" use="required" />
-    <xsd:attribute name="Position" type="ots:LengthBeginEndType" use="required" />
   </xsd:complexType>
 
   <xsd:complexType name="TrafficLightDetectorType">

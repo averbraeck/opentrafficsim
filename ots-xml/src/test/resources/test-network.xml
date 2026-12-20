@@ -5,27 +5,27 @@
 
   <ots:Definitions>
 
-    <xi:include href="../xsd/defaults/default_gtutypes.xml">
+    <xi:include href="builtin:gtutypes">
       <xi:fallback>
         <xi:include href="../../../../ots-xml/src/main/resources/xsd/defaults/default_gtutypes.xml" />
       </xi:fallback>
     </xi:include>
-    <xi:include href="../xsd/defaults/default_linktypes.xml">
+    <xi:include href="builtin:linktypes">
       <xi:fallback>
         <xi:include href="../../../../ots-xml/src/main/resources/xsd/defaults/default_linktypes.xml" />
       </xi:fallback>
     </xi:include>
-    <xi:include href="../xsd/defaults/default_stripetypes.xml">
+    <xi:include href="builtin:stripetypes">
       <xi:fallback>
         <xi:include href="../../../../ots-xml/src/main/resources/xsd/defaults/default_stripetypes.xml" />
       </xi:fallback>
     </xi:include>
-    <xi:include href="../xsd/defaults/default_lanetypes.xml">
+    <xi:include href="builtin:lanetypes">
       <xi:fallback>
         <xi:include href="../../../../ots-xml/src/main/resources/xsd/defaults/default_lanetypes.xml" />
       </xi:fallback>
     </xi:include>
-    <xi:include href="../xsd/defaults/default_detectortypes.xml">
+    <xi:include href="builtin:detectortypes">
       <xi:fallback>
         <xi:include href="../../../../ots-xml/src/main/resources/xsd/defaults/default_detectortypes.xml" />
       </xi:fallback>
@@ -142,6 +142,9 @@
     <ots:Link Id="WWC" NodeStart="BLW" NodeEnd="BLWC" Type="URBAN">
       <ots:Straight />
       <ots:DefinedLayout>RIGHT</ots:DefinedLayout>
+      <ots:TrafficLights Position="10m">
+        <ots:TrafficLight Id="TL-WWC" Lane="LANE" />
+      </ots:TrafficLights>
     </ots:Link>
 
     <ots:Link Id="WCEC" NodeStart="BLWC" NodeEnd="BLEC" Type="URBAN" Priority="PRIORITY">
