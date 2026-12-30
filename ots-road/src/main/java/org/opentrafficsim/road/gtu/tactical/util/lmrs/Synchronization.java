@@ -61,7 +61,7 @@ public interface Synchronization extends NamedConstants
             if (leader != null)
             {
                 // follow prospective leader
-                a = CarFollowingUtil.followSingleLeader(context, leader);
+                a = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(), desire);
 
                 // never stop before we can actually merge
                 Length xMerge = Synchronization.getMergeDistance(context.getPerception(), lat).minus(context.getLength());
@@ -74,7 +74,7 @@ public interface Synchronization extends NamedConstants
                 // limit deceleration based on desire
                 double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
                 double bUrg = context.getParameters().getParameter(urgency >= dCoop ? ParameterTypes.B : ParameterTypes.B0).si;
-                a = a.si > -bUrg ? a : Acceleration.ofSI(-bUrg);
+                a = a.si > -bUrg ? a : Acceleration.ofSI(-urgency * bUrg);
             }
             return a;
         }
@@ -133,7 +133,7 @@ public interface Synchronization extends NamedConstants
             if (leader != null)
             {
                 // follow prospective leader
-                a = CarFollowingUtil.followSingleLeader(context, leader);
+                a = LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(), desire);
 
                 // follow middle of gap, allow acceleration to be higher
                 PerceivedGtu follower = Synchronization.getProspectiveFollower(context, relativeLane, leader);
@@ -158,7 +158,7 @@ public interface Synchronization extends NamedConstants
                 // limit deceleration based on desire
                 double dCoop = context.getParameters().getParameter(LmrsParameters.DCOOP);
                 double bUrg = context.getParameters().getParameter(urgency >= dCoop ? ParameterTypes.B : ParameterTypes.B0).si;
-                a = a.si > -bUrg ? a : Acceleration.ofSI(-bUrg);
+                a = a.si > -bUrg ? a : Acceleration.ofSI(-urgency * bUrg);
             }
             return a;
         }

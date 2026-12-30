@@ -11,7 +11,6 @@ import org.opentrafficsim.road.gtu.perception.categories.neighbors.NeighborsPerc
 import org.opentrafficsim.road.gtu.perception.object.PerceivedGtu;
 import org.opentrafficsim.road.gtu.perception.structure.LaneStructure.Reachability;
 import org.opentrafficsim.road.gtu.tactical.TacticalContextEgo;
-import org.opentrafficsim.road.gtu.tactical.util.CarFollowingUtil;
 
 /**
  * Different forms of cooperation.
@@ -69,8 +68,9 @@ public interface Cooperation extends NamedConstants
                 SingleUrgency urgency = getLaneChangeUrgency(leader, lat.flip(), dCoop);
                 if (urgency.desire() >= dCoop)
                 {
-                    double aSingle = CarFollowingUtil.followSingleLeader(context, leader).si;
                     double u = urgency.urgency();
+                    double aSingle =
+                            LmrsUtil.synchronizationAcceleration(context, leader.getDistance(), leader.getSpeed(), u).si;
                     Acceleration bUrg = u >= dCoop ? b : b0;
                     aSingle = Math.max(aSingle, -u * bUrg.si);
                     a = Math.min(a, aSingle);
