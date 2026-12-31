@@ -39,6 +39,7 @@ import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.core.geometry.PolyLineCurve2d;
 import org.opentrafficsim.core.gtu.GtuException;
 import org.opentrafficsim.core.gtu.GtuType;
+import org.opentrafficsim.core.gtu.RelativePosition;
 import org.opentrafficsim.core.network.Centroid;
 import org.opentrafficsim.core.network.Connector;
 import org.opentrafficsim.core.network.LateralDirectionality;
@@ -46,6 +47,7 @@ import org.opentrafficsim.core.network.LinkType;
 import org.opentrafficsim.core.network.NetworkException;
 import org.opentrafficsim.core.network.Node;
 import org.opentrafficsim.core.network.route.Route;
+import org.opentrafficsim.core.object.DetectorType;
 import org.opentrafficsim.road.network.CrossSectionElement;
 import org.opentrafficsim.road.network.CrossSectionGeometry;
 import org.opentrafficsim.road.network.CrossSectionLink;
@@ -69,6 +71,7 @@ import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets;
 import org.opentrafficsim.road.network.factory.xml.utils.RoadLayoutOffsets.CseData;
 import org.opentrafficsim.road.network.factory.xml.utils.StripeSynchronization;
 import org.opentrafficsim.road.network.factory.xml.utils.StripeSynchronization.SynchronizableStripe;
+import org.opentrafficsim.road.network.object.detector.TrafficLightDetector;
 import org.opentrafficsim.road.network.object.trafficlight.TrafficLight;
 import org.opentrafficsim.road.network.speed.LaneSpeedLimits;
 import org.opentrafficsim.xml.bindings.types.ArcDirectionType.ArcDirection;
@@ -467,6 +470,10 @@ public final class NetworkParser
                     for (StringType nodeId : trafficLight.getTurnOnRed())
                     {
                         obj.addTurnOnRed(getNode(otsNetwork, nodeId.get(eval)));
+                    }
+                    for (TrafficLightType.Detector detector : trafficLight.getDetector())
+                    {
+                        parseTrafficLightDetector(definitions, eval, obj, lane, detector);
                     }
                 }
             }
@@ -1078,6 +1085,153 @@ public final class NetworkParser
     private static double getAngle(final Angle angle)
     {
         return angle.si < 0.01 ? 0.01 : angle.si;
+    }
+
+    /**
+     * Parse traffic light detector.
+     * @param definitions definitions
+     * @param eval evaluator
+     * @param trafficLight traffic light
+     * @param lane lane of the traffic light
+     * @param detector detector tag
+     * @throws NetworkException on network error
+     * @throws XmlParserException on parse error
+     */
+    private static void parseTrafficLightDetector(final Definitions definitions, final Eval eval,
+            final TrafficLight trafficLight, final Lane lane, final TrafficLightType.Detector detector)
+            throws NetworkException, XmlParserException
+    {
+        DetectorType detectorType =
+                detector.getType() == null ? null : definitions.getOrThrow(DetectorType.class, detector.getType().get(eval));
+        Length distance = detector.getDistance().get(eval);
+        Length length = detector.getLength().get(eval);
+        Throw.when(distance.si < 0.0 || length.si <= 0.0, XmlParserException.class,
+                "Traffic light detector %s must have Distance >= 0 and Length > 0.", detector.getId());
+        double end = trafficLight.getLongitudinalPosition().si - distance.si; // downstream end, on traffic-light lane
+        Throw.when(end > lane.getLength().si + 1e-9, XmlParserException.class, "Traffic light detector %s ends beyond lane %s.",
+                detector.getId(), lane.getId());
+        end = Math.min(end, lane.getLength().si);
+        List<LanePath> paths = new ArrayList<>();
+        collectDetectorPaths(lane, end, length.si, new ArrayList<>(), end, paths, detector.getId());
+        Throw.when(paths.isEmpty(), XmlParserException.class,
+                "Traffic light detector %s could not be placed (no upstream lane path).", detector.getId());
+        for (int i = 0; i < paths.size(); i++)
+        {
+            LanePath p = paths.get(i);
+            String id = paths.size() == 1 ? detector.getId() : detector.getId() + "." + (i + 1);
+            new TrafficLightDetector(id, p.laneA(), Length.ofSI(p.positionA()), p.laneB(), Length.ofSI(p.positionB()),
+                    p.intermediates(), RelativePosition.FRONT, RelativePosition.REAR, detectorType);
+        }
+    }
+
+    /**
+     * Collect all upstream lane paths for a detector interval. The detector ends at {@code end} on {@code lane} and extends
+     * {@code remaining} meters upstream.
+     * @param lane lane containing the current end position
+     * @param end end position on lane
+     * @param remaining remaining detector length to place upstream
+     * @param downstreamLanes lanes downstream of lane, ordered from immediate downstream to end lane
+     * @param endPosOnEndLane end position on most downstream lane
+     * @param result resulting paths
+     * @param detectorId detector id for errors
+     * @throws XmlParserException when placement is invalid
+     */
+    private static void collectDetectorPaths(final Lane lane, final double end, final double remaining,
+            final List<Lane> downstreamLanes, final double endPosOnEndLane, final List<LanePath> result,
+            final String detectorId) throws XmlParserException
+    {
+        if (downstreamLanes.isEmpty())
+        {
+            // lane is the end lane.
+            if (end <= 1e-9)
+            {
+                Set<Lane> prev = lane.prevLanes(null);
+                if (prev.isEmpty())
+                {
+                    Throw.when(end <= 1e-9, XmlParserException.class,
+                            "Traffic light detector %s extends before start of network at lane %s.", detectorId, lane.getId());
+                }
+                for (Lane up : prev)
+                {
+                    double upLen = up.getLength().si;
+                    collectDetectorPaths(up, end + upLen, remaining, downstreamLanes, end + upLen, result, detectorId);
+                }
+                return;
+            }
+
+            double endClamped = Math.max(0.0, Math.min(end, lane.getLength().si));
+            double start = endClamped - remaining;
+            if (start >= 0.0)
+            {
+                Throw.when(endClamped - start <= 1e-6, XmlParserException.class,
+                        "Traffic light detector %s has zero length on lane %s.", detectorId, lane.getId());
+                result.add(new LanePath(lane, start, lane, endClamped, new ArrayList<>()));
+                return;
+            }
+
+            double remainingUpstream = remaining - endClamped;
+            Set<Lane> prev = lane.prevLanes(null);
+            if (prev.isEmpty())
+            {
+                Throw.when(endClamped <= 1e-6, XmlParserException.class,
+                        "Traffic light detector %s extends before start of network at lane %s.", detectorId, lane.getId());
+                result.add(new LanePath(lane, 0.0, lane, endClamped, new ArrayList<>()));
+                return;
+            }
+            for (Lane up : prev)
+            {
+                List<Lane> nextDown = new ArrayList<>();
+                nextDown.add(lane);
+                collectDetectorPaths(up, up.getLength().si, remainingUpstream, nextDown, endClamped, result, detectorId);
+            }
+            return;
+        }
+
+        // lane is an upstream candidate lane; detector end is on downstreamLanes.last().
+        double laneLength = lane.getLength().si;
+        double start = laneLength - remaining;
+        if (start >= 0.0)
+        {
+            List<Lane> chain = new ArrayList<>();
+            chain.add(lane);
+            chain.addAll(downstreamLanes);
+            Lane endLane = chain.remove(chain.size() - 1);
+            List<Lane> mids = chain.size() > 1 ? new ArrayList<>(chain.subList(1, chain.size())) : new ArrayList<>();
+            result.add(new LanePath(lane, start, endLane, endPosOnEndLane, mids));
+            return;
+        }
+
+        Set<Lane> prev = lane.prevLanes(null);
+        if (prev.isEmpty())
+        {
+            // Capped at dead end: use full remaining available length on this lane.
+            List<Lane> chain = new ArrayList<>();
+            chain.add(lane);
+            chain.addAll(downstreamLanes);
+            Lane endLane = chain.remove(chain.size() - 1);
+            List<Lane> mids = chain.size() > 1 ? new ArrayList<>(chain.subList(1, chain.size())) : new ArrayList<>();
+            result.add(new LanePath(lane, 0.0, endLane, endPosOnEndLane, mids));
+            return;
+        }
+        for (Lane up : prev)
+        {
+            List<Lane> nextDown = new ArrayList<>();
+            nextDown.add(lane);
+            nextDown.addAll(downstreamLanes);
+            collectDetectorPaths(up, up.getLength().si, -start, nextDown, endPosOnEndLane, result, detectorId);
+        }
+    }
+
+    /**
+     * Lane path.
+     * @param laneA lane A
+     * @param positionA position A
+     * @param laneB lane B, may be equal to lane A
+     * @param positionB position B
+     * @param intermediates intermediate lanes, may be empty
+     */
+    private record LanePath(Lane laneA, double positionA, Lane laneB, double positionB, List<Lane> intermediates)
+    {
     }
 
     /**

@@ -173,6 +173,16 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
     }
 
     /**
+     * Create an instance of {@link TrafficLightType }
+     * 
+     * @return
+     *     the new instance of {@link TrafficLightType }
+     */
+    public TrafficLightType createTrafficLightType() {
+        return new TrafficLightType();
+    }
+
+    /**
      * Create an instance of {@link PerceptionType }
      * 
      * @return
@@ -280,26 +290,6 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
      */
     public ControlType createControlType() {
         return new ControlType();
-    }
-
-    /**
-     * Create an instance of {@link ResponsiveControlType }
-     * 
-     * @return
-     *     the new instance of {@link ResponsiveControlType }
-     */
-    public ResponsiveControlType createResponsiveControlType() {
-        return new ResponsiveControlType();
-    }
-
-    /**
-     * Create an instance of {@link ResponsiveControlType.Detector }
-     * 
-     * @return
-     *     the new instance of {@link ResponsiveControlType.Detector }
-     */
-    public ResponsiveControlType.Detector createResponsiveControlTypeDetector() {
-        return new ResponsiveControlType.Detector();
     }
 
     /**
@@ -1223,16 +1213,6 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
     }
 
     /**
-     * Create an instance of {@link TrafficLightDetectorType }
-     * 
-     * @return
-     *     the new instance of {@link TrafficLightDetectorType }
-     */
-    public TrafficLightDetectorType createTrafficLightDetectorType() {
-        return new TrafficLightDetectorType();
-    }
-
-    /**
      * Create an instance of {@link Network.GtuTypeSpeedLimits }
      * 
      * @return
@@ -1543,16 +1523,6 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
     }
 
     /**
-     * Create an instance of {@link TrafficLightType }
-     * 
-     * @return
-     *     the new instance of {@link TrafficLightType }
-     */
-    public TrafficLightType createTrafficLightType() {
-        return new TrafficLightType();
-    }
-
-    /**
      * Create an instance of {@link FallbackType }
      * 
      * @return
@@ -1560,6 +1530,16 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
      */
     public FallbackType createFallbackType() {
         return new FallbackType();
+    }
+
+    /**
+     * Create an instance of {@link TrafficLightType.Detector }
+     * 
+     * @return
+     *     the new instance of {@link TrafficLightType.Detector }
+     */
+    public TrafficLightType.Detector createTrafficLightTypeDetector() {
+        return new TrafficLightType.Detector();
     }
 
     /**
@@ -2090,26 +2070,6 @@ import org.opentrafficsim.xml.bindings.types.LinearDensityType;
      */
     public ConstantDistType.Weibull createConstantDistTypeWeibull() {
         return new ConstantDistType.Weibull();
-    }
-
-    /**
-     * Create an instance of {@link ResponsiveControlType.Detector.MultipleLane }
-     * 
-     * @return
-     *     the new instance of {@link ResponsiveControlType.Detector.MultipleLane }
-     */
-    public ResponsiveControlType.Detector.MultipleLane createResponsiveControlTypeDetectorMultipleLane() {
-        return new ResponsiveControlType.Detector.MultipleLane();
-    }
-
-    /**
-     * Create an instance of {@link ResponsiveControlType.Detector.SingleLane }
-     * 
-     * @return
-     *     the new instance of {@link ResponsiveControlType.Detector.SingleLane }
-     */
-    public ResponsiveControlType.Detector.SingleLane createResponsiveControlTypeDetectorSingleLane() {
-        return new ResponsiveControlType.Detector.SingleLane();
     }
 
     /**

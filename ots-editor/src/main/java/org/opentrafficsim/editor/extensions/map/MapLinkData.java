@@ -34,6 +34,9 @@ import org.djutils.event.EventListenerMap;
 import org.djutils.event.EventProducer;
 import org.djutils.event.EventType;
 import org.djutils.event.reference.ReferenceType;
+import org.djutils.immutablecollections.Immutable;
+import org.djutils.immutablecollections.ImmutableLinkedHashSet;
+import org.djutils.immutablecollections.ImmutableSet;
 import org.djutils.math.AngleUtil;
 import org.djutils.metadata.MetaData;
 import org.djutils.metadata.ObjectDescriptor;
@@ -572,8 +575,7 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
             return;
         }
         Adapters.executeForAttribute((v) -> this.pointStart = v, startNode, "Coordinate", Point2d.class, this::setInvalid);
-        Adapters.executeForAttribute((v) -> this.directionStart = v, startNode, "Direction", Direction.class,
-                this::setInvalid);
+        Adapters.executeForAttribute((v) -> this.directionStart = v, startNode, "Direction", Direction.class, this::setInvalid);
         Adapters.executeForAttribute((v) -> this.pointEnd = v, endNode, "Coordinate", Point2d.class, this::setInvalid);
         Adapters.executeForAttribute((v) -> this.directionEnd = v, endNode, "Direction", Direction.class, this::setInvalid);
         if (this.pointStart == null || this.pointEnd == null)
@@ -806,8 +808,8 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
                         {
                             if (override.getNodeName().equals("StripeOverride") && override.isActive())
                             {
-                                Adapters.executeForNonNullAttribute((v) -> stripeOverrides.put(v, override), override,
-                                        "Stripe", String.class, this::setInvalid);
+                                Adapters.executeForNonNullAttribute((v) -> stripeOverrides.put(v, override), override, "Stripe",
+                                        String.class, this::setInvalid);
                             }
                         }
                     }
@@ -981,6 +983,15 @@ public class MapLinkData extends MapData implements LinkData, EventListener, Eve
     public MapLaneData getLaneData(final String laneId)
     {
         return this.laneData.get(laneId);
+    }
+
+    /**
+     * Returns lane ids.
+     * @return lane ids
+     */
+    public ImmutableSet<String> getLaneIds()
+    {
+        return new ImmutableLinkedHashSet<>(this.laneData.keySet(), Immutable.WRAP);
     }
 
     /**

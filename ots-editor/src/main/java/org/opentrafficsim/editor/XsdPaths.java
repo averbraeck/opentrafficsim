@@ -52,6 +52,9 @@ public final class XsdPaths
     /** Traffic light path. */
     public static final String TRAFFIC_LIGHT = TRAFFIC_LIGHTS + ".TrafficLight";
 
+    /** Traffic light detector path. */
+    public static final String TRAFFIC_LIGHT_DETECTOR = TRAFFIC_LIGHT + ".Detector";
+
     /** Polyline coordinate path. */
     public static final String POLYLINE_COORDINATE = LINK + ".PolyLine.Coordinate";
 

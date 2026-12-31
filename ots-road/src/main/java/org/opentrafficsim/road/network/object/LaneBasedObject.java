@@ -88,6 +88,11 @@ public interface LaneBasedObject extends LocatedObject
         Throw.whenNull(longitudinalPosition, "position is null");
         Throw.whenNull(relativeWidth, "relatve width is null");
         double w50 = lane.getWidth(longitudinalPosition).si * 0.5 * relativeWidth;
+        if (w50 < 1e-3)
+        {
+            // Avoid degenerate line at zero-width lane ends (e.g. tapered dead-end start).
+            w50 = 1e-3;
+        }
         DirectedPoint2d c = lane.getCenterLine().getLocationExtended(longitudinalPosition);
         double a = c.getDirZ();
         Point2d p1 = new Point2d(c.x + w50 * Math.cos(a + Math.PI / 2), c.y - w50 * Math.sin(a + Math.PI / 2));

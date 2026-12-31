@@ -60,7 +60,7 @@ import org.opentrafficsim.xml.bindings.types.GraphicsTypeType;
  *         <element name="TrafCod" maxOccurs="unbounded" minOccurs="0">
  *           <complexType>
  *             <complexContent>
- *               <extension base="{http://www.opentrafficsim.org/ots}ResponsiveControlType">
+ *               <extension base="{http://www.opentrafficsim.org/ots}ControlType">
  *                 <sequence>
  *                   <choice>
  *                     <element name="Program">
@@ -510,7 +510,7 @@ import org.opentrafficsim.xml.bindings.types.GraphicsTypeType;
      * <pre>{@code
      * <complexType>
      *   <complexContent>
-     *     <extension base="{http://www.opentrafficsim.org/ots}ResponsiveControlType">
+     *     <extension base="{http://www.opentrafficsim.org/ots}ControlType">
      *       <sequence>
      *         <choice>
      *           <element name="Program">
@@ -567,7 +567,7 @@ import org.opentrafficsim.xml.bindings.types.GraphicsTypeType;
         "console"
     })
     public static class TrafCod
-        extends ResponsiveControlType
+        extends ControlType
         implements Serializable
     {
 

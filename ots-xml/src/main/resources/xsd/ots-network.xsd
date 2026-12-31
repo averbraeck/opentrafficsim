@@ -197,8 +197,6 @@
             <xsd:field xpath="@Lane" />
           </xsd:key>
         </xsd:element>
-        <xsd:element name="TrafficLightSensor" type="ots:TrafficLightDetectorType" minOccurs="0"
-          maxOccurs="unbounded" />
 
       </xsd:sequence>
 
@@ -299,24 +297,18 @@
 
   <xsd:complexType name="TrafficLightType">
     <xsd:sequence>
+      <xsd:element name="Detector" minOccurs="0" maxOccurs="unbounded">
+        <xsd:complexType>
+          <xsd:attribute name="Id" type="ots:IdType" use="required" />
+          <xsd:attribute name="Type" type="ots:string" use="optional" />
+          <xsd:attribute name="Distance" type="ots:PositiveLengthType" use="required" />
+          <xsd:attribute name="Length" type="ots:PositiveLengthType" use="required" />
+        </xsd:complexType>
+      </xsd:element>
       <xsd:element name="TurnOnRed" type="ots:string" minOccurs="0" maxOccurs="unbounded" />
     </xsd:sequence>
     <xsd:attribute name="Id" type="ots:IdType" use="required" />
     <xsd:attribute name="Lane" type="ots:string" use="required" />
-  </xsd:complexType>
-
-  <xsd:complexType name="TrafficLightDetectorType">
-    <xsd:attribute name="Id" type="ots:IdType" use="required" />
-    <xsd:attribute name="Lane" type="ots:string" use="required" />
-    <xsd:attribute name="Position" type="ots:LengthBeginEndType" use="required" />
-    <xsd:attribute name="Length" type="ots:PositiveLengthType" use="required" />
-    <!-- TODO allow for detectors that span multiple lanes (longitudinally); thus multiple links -->
-    <xsd:attribute name="Class" type="ots:ClassNameType" use="required">
-      <xsd:annotation>
-        <xsd:documentation xml:lang="en">Fully specified classname including the package.
-        </xsd:documentation>
-      </xsd:annotation>
-    </xsd:attribute>
   </xsd:complexType>
 
   <xsd:complexType name="FlattenerType">

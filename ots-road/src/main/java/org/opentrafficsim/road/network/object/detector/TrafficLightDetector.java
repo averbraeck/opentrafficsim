@@ -111,7 +111,7 @@ public class TrafficLightDetector extends LocalEventProducer implements EventLis
      * @param intermediateLanes list of intermediate lanes
      * @param entryPosition the position on the GTUs that trigger the entry events
      * @param exitPosition the position on the GTUs that trigger the exit events
-     * @param detectorType detector type.
+     * @param detectorType detector type, may be {@code null} meaning all GTU types.
      * @throws NetworkException when the network is inconsistent.
      */
     @SuppressWarnings("checkstyle:parameternumber")
@@ -139,49 +139,98 @@ public class TrafficLightDetector extends LocalEventProducer implements EventLis
             lane.addListener(this, Lane.GTU_ADD_EVENT);
             lane.addListener(this, Lane.GTU_REMOVE_EVENT);
         }
+        Shape shape = buildShape(laneA, positionA, laneB, positionB, intermediateLanes);
+        this.location = shape.location();
+        this.absoluteContour = shape.absoluteContour();
+        this.relativeContour =
+                new Polygon2d(0.0, OtsShape.toRelativeTransform(this.location).transform(this.absoluteContour.iterator()));
+        this.network.addObject(this);
+    }
+
+    /**
+     * Build detector shape.
+     * @param laneA start lane
+     * @param positionA start position
+     * @param laneB end lane
+     * @param positionB end position
+     * @param intermediateLanes intermediate lanes
+     * @return shape
+     * @throws NetworkException when points are invalid
+     */
+    private static Shape buildShape(final Lane laneA, final Length positionA, final Lane laneB, final Length positionB,
+            final List<Lane> intermediateLanes) throws NetworkException
+    {
         try
         {
-            OtsLine2d path;
-            if (this.lanes.size() == 1)
-            {
-                path = laneA.getCenterLine().extract(positionA, positionB);
-            }
-            else
-            {
-                List<Point2d> pathPoints = new ArrayList<>();
-                pathPoints.addAll(laneA.getCenterLine().extract(positionA, laneA.getLength()).getPointList());
-                for (Lane intermediateLane : intermediateLanes)
-                {
-                    pathPoints.addAll(intermediateLane.getCenterLine().getPointList());
-                }
-                pathPoints.addAll(laneB.getCenterLine().extract(Length.ZERO, positionB).getPointList());
-                path = new OtsLine2d(new PolyLine2d(0.0, pathPoints));
-            }
-            OtsLine2d left = path.offsetLine(0.5);
-            OtsLine2d right = path.offsetLine(-0.5);
-            DirectedPoint2d point = path.getLocationFraction(0.5);
-            double dx = point.x;
-            double dy = point.y;
-            this.location = new DirectedPoint2d(dx, dy, 0.0);
-            List<Point2d> geometryPoints = new ArrayList<>();
-            geometryPoints.add(new Point2d(right.get(0).x - dx, right.get(0).y - dy));
-            for (Point2d p : left.getPointList())
-            {
-                geometryPoints.add(new Point2d(p.x - dx, p.y - dy));
-            }
-            for (Point2d p : right.reverse().getPointList())
-            {
-                geometryPoints.add(new Point2d(p.x - dx, p.y - dy));
-            }
-            this.absoluteContour = new Polygon2d(0.0, geometryPoints);
+            return buildShape(buildPath(laneA, positionA, laneB, positionB, intermediateLanes));
         }
         catch (IndexOutOfBoundsException exception)
         {
             throw new NetworkException("Points A and B may be the same.", exception);
         }
-        this.relativeContour =
-                new Polygon2d(0.0, OtsShape.toRelativeTransform(this.location).transform(this.absoluteContour.iterator()));
-        this.network.addObject(this);
+    }
+
+    /**
+     * Build detector path.
+     * @param laneA start lane
+     * @param positionA start position
+     * @param laneB end lane
+     * @param positionB end position
+     * @param intermediateLanes intermediate lanes
+     * @return path
+     */
+    private static OtsLine2d buildPath(final Lane laneA, final Length positionA, final Lane laneB, final Length positionB,
+            final List<Lane> intermediateLanes)
+    {
+        if (laneA.equals(laneB))
+        {
+            return laneA.getCenterLine().extract(positionA, positionB);
+        }
+        List<Point2d> pathPoints = new ArrayList<>();
+        pathPoints.addAll(laneA.getCenterLine().extract(positionA, laneA.getLength()).getPointList());
+        if (intermediateLanes != null)
+        {
+            for (Lane intermediateLane : intermediateLanes)
+            {
+                pathPoints.addAll(intermediateLane.getCenterLine().getPointList());
+            }
+        }
+        pathPoints.addAll(laneB.getCenterLine().extract(Length.ZERO, positionB).getPointList());
+        return new OtsLine2d(new PolyLine2d(0.0, pathPoints));
+    }
+
+    /**
+     * Build detector contour from a center path.
+     * @param path center path
+     * @return shape
+     */
+    public static Shape buildShape(final OtsLine2d path)
+    {
+        OtsLine2d left = path.offsetLine(0.5);
+        OtsLine2d right = path.offsetLine(-0.5);
+        DirectedPoint2d point = path.getLocationFraction(0.5);
+        DirectedPoint2d location = new DirectedPoint2d(point.x, point.y, 0.0);
+        List<Point2d> geometryPoints = new ArrayList<>();
+        geometryPoints.add(new Point2d(right.get(0).x, right.get(0).y));
+        for (Point2d p : left.getPointList())
+        {
+            geometryPoints.add(new Point2d(p.x, p.y));
+        }
+        for (Point2d p : right.reverse().getPointList())
+        {
+            geometryPoints.add(new Point2d(p.x, p.y));
+        }
+        Polygon2d absoluteContour = new Polygon2d(0.0, geometryPoints);
+        return new Shape(location, absoluteContour);
+    }
+
+    /**
+     * Shape.
+     * @param location location
+     * @param absoluteContour absolute contour
+     */
+    public record Shape(DirectedPoint2d location, Polygon2d absoluteContour)
+    {
     }
 
     /**
@@ -237,6 +286,10 @@ public class TrafficLightDetector extends LocalEventProducer implements EventLis
             {
                 return; // GTU is already detected; nothing to do
             }
+            if (this.type != null && !this.type.isCompatible(gtu.getType()))
+            {
+                return;
+            }
             // Determine whether the GTU is in our range
             // If the detector covers only (part of) one lane, this must have triggered this event, check position on it
             if (this.lanes.size() == 1)
@@ -284,8 +337,7 @@ public class TrafficLightDetector extends LocalEventProducer implements EventLis
             // If triggering lane contains B, detector is triggered if the rear is before B (before on lane is all detector)
             if (this.exitB.getLane().equals(lane))
             {
-                Length rearPos =
-                        gtu.getPosition(this.exitB.getLane(), gtu.getRelativePosition(this.exitB.getPositionType()));
+                Length rearPos = gtu.getPosition(this.exitB.getLane(), gtu.getRelativePosition(this.exitB.getPositionType()));
                 if (rearPos.lt(this.exitB.getLongitudinalPosition()))
                 {
                     addGtu(gtu);

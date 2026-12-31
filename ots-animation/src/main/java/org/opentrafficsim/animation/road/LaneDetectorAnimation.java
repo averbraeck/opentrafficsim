@@ -13,7 +13,6 @@ import org.djunits.value.vdouble.scalar.Length;
 import org.opentrafficsim.animation.LineLocatable;
 import org.opentrafficsim.animation.RenderableTextSource;
 import org.opentrafficsim.animation.TextAlignment;
-import org.opentrafficsim.animation.road.AbstractLineAnimation.LaneBasedObjectData;
 import org.opentrafficsim.animation.road.LaneDetectorAnimation.LaneDetectorData;
 import org.opentrafficsim.animation.road.LaneDetectorAnimation.Text;
 

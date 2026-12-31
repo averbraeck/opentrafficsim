@@ -190,7 +190,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
  *           </sequence>
  *         </choice>
  *         <element name="TrafficLights" type="{http://www.opentrafficsim.org/ots}TrafficLightsType" maxOccurs="unbounded" minOccurs="0"/>
- *         <element name="TrafficLightSensor" type="{http://www.opentrafficsim.org/ots}TrafficLightDetectorType" maxOccurs="unbounded" minOccurs="0"/>
  *       </sequence>
  *       <attribute name="Id" use="required" type="{http://www.opentrafficsim.org/ots}IdType" />
  *       <attribute name="Type" use="required" type="{http://www.opentrafficsim.org/ots}string" />
@@ -219,8 +218,7 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     "definedLayout",
     "laneOverride",
     "stripeOverride",
-    "trafficLights",
-    "trafficLightSensor"
+    "trafficLights"
 })
 @XmlRootElement(name = "Link")
 @SuppressWarnings("all") public class Link
@@ -249,8 +247,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
     protected List<Link.StripeOverride> stripeOverride;
     @XmlElement(name = "TrafficLights")
     protected List<TrafficLightsType> trafficLights;
-    @XmlElement(name = "TrafficLightSensor")
-    protected List<TrafficLightDetectorType> trafficLightSensor;
     @XmlAttribute(name = "Id", required = true)
     protected String id;
     @XmlAttribute(name = "Type", required = true)
@@ -540,38 +536,6 @@ import org.opentrafficsim.xml.bindings.types.StringType;
             trafficLights = new ArrayList<>();
         }
         return this.trafficLights;
-    }
-
-    /**
-     * Gets the value of the trafficLightSensor property.
-     * 
-     * <p>This accessor method returns a reference to the live list,
-     * not a snapshot. Therefore any modification you make to the
-     * returned list will be present inside the JAXB object.
-     * This is why there is not a <CODE>set</CODE> method for the trafficLightSensor property.</p>
-     * 
-     * <p>
-     * For example, to add a new item, do as follows:
-     * </p>
-     * <pre>
-     * getTrafficLightSensor().add(newItem);
-     * </pre>
-     * 
-     * 
-     * <p>
-     * Objects of the following type(s) are allowed in the list
-     * {@link TrafficLightDetectorType }
-     * </p>
-     * 
-     * 
-     * @return
-     *     The value of the trafficLightSensor property.
-     */
-    public List<TrafficLightDetectorType> getTrafficLightSensor() {
-        if (trafficLightSensor == null) {
-            trafficLightSensor = new ArrayList<>();
-        }
-        return this.trafficLightSensor;
     }
 
     /**

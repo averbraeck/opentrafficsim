@@ -425,6 +425,11 @@ public abstract class MapLaneBasedObjectData extends MapData implements LaneBase
             this.positionFromStart = ParseUtil.parseLengthBeginEnd(this.position, Length.ofSI(laneCenterLine.getLength()));
             positionOnLane = this.positionFromStart;
         }
+        if (positionOnLane.si < 0.0 || positionOnLane.si > laneCenterLine.getLength())
+        {
+            setInvalid();
+            return;
+        }
 
         this.laneWidth = laneData.getWidth(positionOnLane);
         double w45 = 0.45 * getLaneWidth().si;

@@ -66,6 +66,8 @@ import org.opentrafficsim.editor.extensions.map.edit.DraggableAnnotation.UpdateM
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Helper;
 import org.opentrafficsim.editor.extensions.map.edit.HelperAnnotation.Scaling;
 import org.opentrafficsim.xml.bindings.types.DirectionType;
+import org.opentrafficsim.xml.bindings.types.LengthBeginEndType;
+import org.opentrafficsim.xml.bindings.types.LengthBeginEndType.LengthBeginEnd;
 import org.opentrafficsim.xml.bindings.types.LengthType;
 import org.opentrafficsim.xml.bindings.types.Point2dType;
 
@@ -99,6 +101,9 @@ public class MapInputListener extends InputListener implements EventListener
     /** Snap angle options. */
     private static final List<String> SNAP_ANGLE_OPTIONS = List.of("0.5 deg", "1 deg", "3 deg", "5 deg", "10 deg", "15 deg");
 
+    /** Parsing precision for length when snapping. */
+    private static final int SNAP_PRECISION_LENGTH = 2;
+
     /** Minimum distance between points, for example on polyline or where a link can be split. */
     static final double DIST_MIN_M = 0.05;
 
@@ -107,6 +112,9 @@ public class MapInputListener extends InputListener implements EventListener
 
     /** Format for snapped angles. */
     private static final DecimalFormat ANGLE_FORMAT = new DecimalFormat("0.0 deg", DecimalFormatSymbols.getInstance(Locale.US));
+
+    /** Distance at end of lane where lane based object positions are defined as END - X.Xm, if on second half of lane. */
+    private static final double LENGTH_TO_END_M = 50.0;
 
     /** Offset from object location for any draggable that indicates some angle for the point. */
     private static final double ANGLE_POINT_OFFSET_PX = 30.0;
@@ -353,7 +361,7 @@ public class MapInputListener extends InputListener implements EventListener
             {
                 // dragging?
                 List<Draggable<?>> draggablesDatas = locatables.stream().filter(Draggable.class::isInstance)
-                        .<Draggable<?>> map(Draggable.class::cast).toList();
+                        .<Draggable<?>>map(Draggable.class::cast).toList();
                 if (!draggablesDatas.isEmpty())
                 {
                     Point2d world = this.editorMap.getPanel().getRenderableScale().getWorldCoordinates(e.getPoint(),
@@ -1626,11 +1634,13 @@ public class MapInputListener extends InputListener implements EventListener
             PolyLine2d centerline = laneBasedObjectData.getPositionCenterLine().get();
             Point2d pointOnLine = centerline.closestPointOnPolyLine(p);
             double f = centerline.projectOrthogonalFractionalExtended(pointOnLine);
-            double x = f * centerline.getLength();
+            double len = centerline.getLength();
+            double x = f * len;
             if (this.snap)
             {
                 x = Math.round(x / this.snapDistance.si) * this.snapDistance.si;
             }
+            x = Math.max(0.0, Math.min(x, len));
             return centerline.getLocation(x);
         };
         Function<Point2d, Length> valueFunction = (p) ->
@@ -1641,8 +1651,13 @@ public class MapInputListener extends InputListener implements EventListener
         };
         Consumer<Length> positionWriter = (p) ->
         {
-            String value = p == null ? null : this.snap ? GRID_FORMAT.format(p.si) + "m"
-                    : Adapters.toValue(Length.class, new LengthType(p), Adapters.PRECISION_LENGTH);
+            PolyLine2d centerline = laneBasedObjectData.getPositionCenterLine().get();
+            LengthBeginEnd lengthBeginEnd =
+                    p.si > 0.5 * centerline.getLength() && p.si >= centerline.getLength() - LENGTH_TO_END_M
+                            ? new LengthBeginEnd(false, Length.ofSI(centerline.getLength() - p.si))
+                            : new LengthBeginEnd(true, p);
+            int precision = this.snap ? SNAP_PRECISION_LENGTH : Adapters.PRECISION_LENGTH;
+            String value = Adapters.toValue(LengthBeginEnd.class, new LengthBeginEndType(lengthBeginEnd), precision);
             MapInputListener.this.editor.getUndo().startAction(ActionType.ATTRIBUTE_CHANGE, positionNode, "Position");
             positionNode.setAttributeValue("Position", value);
         };

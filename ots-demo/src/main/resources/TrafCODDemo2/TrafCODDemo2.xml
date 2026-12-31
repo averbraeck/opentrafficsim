@@ -163,9 +163,18 @@
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
       <ots:TrafficLights Position="END-0.00m">
-        <ots:TrafficLight Id="10" Lane="FORWARD3"/>
-        <ots:TrafficLight Id="11" Lane="FORWARD2"/>
-        <ots:TrafficLight Id="12" Lane="FORWARD1"/>
+        <ots:TrafficLight Id="10" Lane="FORWARD3">
+          <ots:Detector Id="D101" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D102" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="11" Lane="FORWARD2">
+          <ots:Detector Id="D111" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D112" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="12" Lane="FORWARD1">
+          <ots:Detector Id="D121" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D122" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
       </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="EE1" NodeEnd="E1" NodeStart="E" Type="STREET">
@@ -180,9 +189,18 @@
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
       <ots:TrafficLights Position="END-0.00m">
-        <ots:TrafficLight Id="01" Lane="FORWARD3"/>
-        <ots:TrafficLight Id="02" Lane="FORWARD2"/>
-        <ots:TrafficLight Id="03" Lane="FORWARD1"/>
+        <ots:TrafficLight Id="01" Lane="FORWARD3">
+          <ots:Detector Id="D011" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D012" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="02" Lane="FORWARD2">
+          <ots:Detector Id="D021" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D022" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="03" Lane="FORWARD1">
+          <ots:Detector Id="D031" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D032" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
       </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="SS1" NodeEnd="S1" NodeStart="S" Type="STREET">
@@ -197,9 +215,18 @@
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
       <ots:TrafficLights Position="END-0.00m">
-        <ots:TrafficLight Id="04" Lane="FORWARD3"/>
-        <ots:TrafficLight Id="05" Lane="FORWARD2"/>
-        <ots:TrafficLight Id="06" Lane="FORWARD1"/>
+        <ots:TrafficLight Id="04" Lane="FORWARD3">
+          <ots:Detector Id="D041" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D042" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="05" Lane="FORWARD2">
+          <ots:Detector Id="D051" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D052" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="06" Lane="FORWARD1">
+          <ots:Detector Id="D061" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D062" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
       </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="WW1" NodeEnd="W1" NodeStart="W" Type="STREET">
@@ -214,9 +241,18 @@
       <ots:Straight/>
       <ots:DefinedLayout>r1</ots:DefinedLayout>
       <ots:TrafficLights Position="END-0.00m">
-        <ots:TrafficLight Id="07" Lane="FORWARD3"/>
-        <ots:TrafficLight Id="08" Lane="FORWARD2"/>
-        <ots:TrafficLight Id="09" Lane="FORWARD1"/>
+        <ots:TrafficLight Id="07" Lane="FORWARD3">
+          <ots:Detector Id="D071" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D072" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="08" Lane="FORWARD2">
+          <ots:Detector Id="D081" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D082" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
+        <ots:TrafficLight Id="09" Lane="FORWARD1">
+          <ots:Detector Id="D091" Type="NL.TRAFFIC_LIGHT" Distance="3m" Length="1m" />
+          <ots:Detector Id="D092" Type="NL.TRAFFIC_LIGHT" Distance="10m" Length="30m" />
+        </ots:TrafficLight>
       </ots:TrafficLights>
     </ots:Link>
     <ots:Link Id="ECNC" NodeEnd="NCO" NodeStart="EC" OffsetEnd="0m" OffsetStart="-6.6m" Type="STREET">
@@ -391,198 +427,6 @@
       <ots:SignalGroup Id="12">
         <ots:TrafficLight Lane="FORWARD1" Link="N2NC" TrafficLightId="12"/>
       </ots:SignalGroup>
-      <ots:Detector Id="D011" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D012" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D021" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D022" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D031" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D032" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>E2EC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D041" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D042" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D051" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D052" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D061" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D062" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>S2SC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D071" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D072" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D081" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D082" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D091" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D092" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>W2WC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D101" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D102" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD3</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D111" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D112" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD2</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D121" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-4m</ots:EntryPosition>
-          <ots:ExitPosition>END-3m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
-      <ots:Detector Id="D122" Type="NL.TRAFFIC_LIGHT">
-        <ots:SingleLane>
-          <ots:Link>N2NC</ots:Link>
-          <ots:Lane>FORWARD1</ots:Lane>
-          <ots:EntryPosition>END-40m</ots:EntryPosition>
-          <ots:ExitPosition>END-10m</ots:ExitPosition>
-        </ots:SingleLane>
-      </ots:Detector>
       <ots:Program>
 # Trafcod rules for D:\amsalomons\My Documents\surfdrive\Documents\VoorPeter-Kruising12Dir\Intersection12Dir.vri
 # Produced 2016-12-06 10:58:27

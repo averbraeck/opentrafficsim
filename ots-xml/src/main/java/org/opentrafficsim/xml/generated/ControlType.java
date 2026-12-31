@@ -64,7 +64,7 @@ import org.opentrafficsim.xml.bindings.types.StringType;
 })
 @XmlSeeAlso({
     org.opentrafficsim.xml.generated.Control.FixedTime.class,
-    ResponsiveControlType.class
+    org.opentrafficsim.xml.generated.Control.TrafCod.class
 })
 @SuppressWarnings("all") public class ControlType
     implements Serializable

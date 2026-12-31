@@ -65,18 +65,19 @@ import org.opentrafficsim.animation.network.NodeAnimation.NodeData;
 import org.opentrafficsim.animation.road.BusStopAnimation;
 import org.opentrafficsim.animation.road.BusStopAnimation.BusStopData;
 import org.opentrafficsim.animation.road.CrossSectionElementAnimation.ShoulderData;
+import org.opentrafficsim.animation.road.DetectorData;
 import org.opentrafficsim.animation.road.GtuGeneratorPositionAnimation;
 import org.opentrafficsim.animation.road.GtuGeneratorPositionAnimation.GtuGeneratorPositionData;
 import org.opentrafficsim.animation.road.LaneAnimation;
 import org.opentrafficsim.animation.road.LaneAnimation.CenterLine;
 import org.opentrafficsim.animation.road.LaneAnimation.LaneData;
 import org.opentrafficsim.animation.road.LaneDetectorAnimation;
-import org.opentrafficsim.animation.road.LaneDetectorAnimation.LoopDetectorData;
 import org.opentrafficsim.animation.road.LaneDetectorAnimation.SinkData;
 import org.opentrafficsim.animation.road.PriorityAnimation.PriorityData;
 import org.opentrafficsim.animation.road.StripeAnimation.StripeData;
 import org.opentrafficsim.animation.road.TrafficLightAnimation;
 import org.opentrafficsim.animation.road.TrafficLightAnimation.TrafficLightData;
+import org.opentrafficsim.animation.road.TrafficLightDetectorAnimation;
 import org.opentrafficsim.core.geometry.CurveFlattener;
 import org.opentrafficsim.editor.Coalesced;
 import org.opentrafficsim.editor.ComboBoxSearchSupport;
@@ -140,8 +141,9 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
     public static final String MAP_TAB = "Map";
 
     /** All types that are valid to show in the map. */
-    private static final Set<String> TYPES = Set.of(XsdPaths.CENTROID, XsdPaths.CONNECTOR, XsdPaths.NODE, XsdPaths.LINK,
-            XsdPaths.TRAFFIC_LIGHT, XsdPaths.SINK, XsdPaths.GENERATOR, XsdPaths.LIST_GENERATOR);
+    private static final Set<String> TYPES =
+            Set.of(XsdPaths.CENTROID, XsdPaths.CONNECTOR, XsdPaths.NODE, XsdPaths.LINK, XsdPaths.TRAFFIC_LIGHT,
+                    XsdPaths.TRAFFIC_LIGHT_DETECTOR, XsdPaths.SINK, XsdPaths.GENERATOR, XsdPaths.LIST_GENERATOR);
 
     /** Color for links with the selected link type. */
     private static final Color LINK_TYPE_COLOR =
@@ -674,8 +676,8 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         addToggle("Shoulder", ShoulderData.class, "Shoulder24.png", "Show/hide shoulders", true, false);
         addToggle("Generator", GtuGeneratorPositionData.class, "Generator24.png", "Show/hide generators", true, false);
         addToggle("Sink", SinkData.class, "Sink24.png", "Show/hide sinks", true, true);
-        addToggle("Detector", LoopDetectorData.class, "Detector24.png", "Show/hide loop detectors", true, false);
-        addToggle("DetectorId", LoopDetectorData.Text.class, "Id24.png", "Show/hide loop detector ids", false, true);
+        addToggle("Detector", DetectorData.class, "Detector24.png", "Show/hide detectors", true, false);
+        addToggle("DetectorId", DetectorData.Text.class, "Id24.png", "Show/hide detector ids", false, true);
         addToggle("Light", TrafficLightData.class, "TrafficLight24.png", "Show/hide traffic lights", true, false);
         addToggle("LightId", TrafficLightAnimation.Text.class, "Id24.png", "Show/hide traffic light ids", false, true);
         addToggle("Bus", BusStopData.class, "BusStop24.png", "Show/hide bus stops", true, false);
@@ -1308,6 +1310,11 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             animation = new TrafficLightAnimation((MapTrafficLightData) data, this.contextualized).setDynamic(true);
         }
+        else if (node.getPathString().equals(XsdPaths.TRAFFIC_LIGHT_DETECTOR))
+        {
+            animation =
+                    new TrafficLightDetectorAnimation((MapTrafficLightDetectorData) data, this.contextualized).setDynamic(true);
+        }
         else if (node.getPathString().equals(XsdPaths.SINK))
         {
             animation = new LaneDetectorAnimation<SinkData>((SinkData) data, this.contextualized, Color.YELLOW, "Sink");
@@ -1382,6 +1389,10 @@ public final class EditorMap extends JPanel implements EventListener, EventProdu
         {
             MapTrafficLightData trafficLightData = new MapTrafficLightData(this, node, this.editor);
             data = trafficLightData;
+        }
+        else if (node.getPathString().equals(XsdPaths.TRAFFIC_LIGHT_DETECTOR))
+        {
+            data = new MapTrafficLightDetectorData(this, node, this.editor);
         }
         else if (node.getPathString().equals(XsdPaths.SINK))
         {

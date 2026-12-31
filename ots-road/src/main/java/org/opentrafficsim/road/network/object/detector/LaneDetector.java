@@ -61,7 +61,7 @@ public abstract class LaneDetector extends AbstractLaneBasedObject
      *            the detector.
      * @param line the line of the object, which provides its location and bounds as well
      * @param elevation elevation of the detector
-     * @param detectorType detector type.
+     * @param detectorType detector type, may be {@code null} meaning all GTU types are detected.
      * @throws NetworkException when the position on the lane is out of bounds
      */
     @SuppressWarnings("checkstyle:parameternumber")
@@ -72,7 +72,6 @@ public abstract class LaneDetector extends AbstractLaneBasedObject
         super(id, lane, longitudinalPosition, line, elevation);
         Throw.whenNull(positionType, "positionType is null");
         Throw.whenNull(id, "id is null");
-        Throw.whenNull(detectorType, "detectorType is null");
         this.positionType = positionType;
         this.detectorType = detectorType;
 
@@ -90,7 +89,7 @@ public abstract class LaneDetector extends AbstractLaneBasedObject
      * @param positionType RelativePosition.TYPE; the relative position type (e.g., FRONT, BACK) of the vehicle that triggers
      *            the detector.
      * @param line the contour of the object, which provides its location and bounds as well
-     * @param detectorType detector type.
+     * @param detectorType detector type, may be {@code null} to detect all.
      * @throws NetworkException when the position on the lane is out of bounds
      */
     public LaneDetector(final String id, final Lane lane, final Length longitudinalPosition,
@@ -109,7 +108,7 @@ public abstract class LaneDetector extends AbstractLaneBasedObject
      *            the lane
      * @param positionType RelativePosition.TYPE; the relative position type (e.g., FRONT, BACK) of the vehicle that triggers
      *            the detector.
-     * @param detectorType detector type.
+     * @param detectorType detector type, may be {@code null} to detect all.
      * @throws NetworkException when the position on the lane is out of bounds
      */
     public LaneDetector(final String id, final Lane lane, final Length longitudinalPosition,
@@ -159,7 +158,7 @@ public abstract class LaneDetector extends AbstractLaneBasedObject
      */
     public final boolean isCompatible(final GtuType gtuType)
     {
-        return this.getType().isCompatible(gtuType);
+        return this.getType() == null || this.getType().isCompatible(gtuType);
     }
 
     @SuppressWarnings("checkstyle:designforextension")

@@ -5,13 +5,13 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
 import java.awt.image.ImageObserver;
-import java.rmi.RemoteException;
+import java.util.List;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
-import javax.naming.NamingException;
-
 import org.djutils.base.Identifiable;
+import org.djutils.draw.line.Polygon2d;
 import org.djutils.draw.point.DirectedPoint2d;
 import org.opentrafficsim.animation.DrawLevel;
 import org.opentrafficsim.animation.OtsRenderable;
@@ -37,25 +37,21 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
     /** The traffic light detector. */
     private final TrafficLightDetectorData detector;
 
-    /** Path of the detector. */
-    private final Set<Path2D.Float> paths;
-
     /** the Text object to destroy when the animation is destroyed. */
     private final Text text;
+
+    /** Cached paths. */
+    private final WeakHashMap<Polygon2d, Set<Path2D.Float>> pathMap = new WeakHashMap<>();
 
     /**
      * Construct a TrafficLightDetectorAnimation.
      * @param detector the traffic light detector that will be animated
      * @param contextualized context provider
-     * @throws NamingException in case of registration failure of the animation
-     * @throws RemoteException in case of remote registration failure of the animation
      */
     public TrafficLightDetectorAnimation(final TrafficLightDetectorData detector, final Contextualized contextualized)
-            throws NamingException, RemoteException
     {
         super(detector, contextualized);
         this.detector = detector;
-        this.paths = PaintPolygons.getPaths(this.detector.getAbsoluteContour().getPointList());
         this.text = new Text(detector, detector::getId, 0.0f, 0.5f + 0.2f, TextAlignment.CENTER, Color.BLACK, contextualized);
     }
 
@@ -64,7 +60,11 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
     {
         graphics.setStroke(new BasicStroke(0.2f));
         setRendering(graphics);
-        PaintPolygons.paintPaths(graphics, this.detector.getOccupancy() ? Color.BLUE : Color.BLACK, this.paths, false);
+        for (Polygon2d contour : this.detector.getRelativeContours())
+        {
+            Set<Path2D.Float> paths = this.pathMap.computeIfAbsent(contour, (c) -> PaintPolygons.getPaths(c.getPointList()));
+            PaintPolygons.paintPaths(graphics, this.detector.getOccupancy() ? Color.BLUE : Color.BLACK, paths, false);
+        }
         resetRendering(graphics);
     }
 
@@ -82,15 +82,7 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
     }
 
     /**
-     * Text animation for the Detector. Separate class to be able to turn it on and off...
-     * <p>
-     * Copyright (c) 2013-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved.
-     * <br>
-     * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
-     * </p>
-     * @author Alexander Verbraeck
-     * @author Peter Knoppers
-     * @author Wouter Schakel
+     * Text animation for the Detector. Separate class to be able to turn it on and off.
      */
     public static class Text extends RenderableTextSource<TrafficLightDetectorData, Text> implements DetectorData.Text
     {
@@ -103,14 +95,12 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
          * @param textPlacement where to place the text
          * @param color the color of the text
          * @param contextualized context provider
-         * @throws NamingException when animation context cannot be created or retrieved
-         * @throws RemoteException - when remote context cannot be found
          */
         public Text(final TrafficLightDetectorData source, final Supplier<String> text, final float dx, final float dy,
                 final TextAlignment textPlacement, final Color color, final Contextualized contextualized)
-                throws RemoteException, NamingException
         {
             super(source, text, dx, dy, textPlacement, color, contextualized, RenderableTextSource.RENDERWHEN10);
+            setDynamic(true);
         }
 
         @Override
@@ -122,12 +112,6 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
 
     /**
      * TrafficLightDetectorData provides the information required to draw a traffic light detector.
-     * <p>
-     * Copyright (c) 2023-2026 Delft University of Technology, PO Box 5, 2600 AA, Delft, the Netherlands. All rights reserved.
-     * <br>
-     * BSD-style license. See <a href="https://opentrafficsim.org/docs/license.html">OpenTrafficSim License</a>.
-     * </p>
-     * @author Wouter Schakel
      */
     public interface TrafficLightDetectorData extends DetectorData, Identifiable
     {
@@ -136,6 +120,15 @@ public class TrafficLightDetectorAnimation extends OtsRenderable<TrafficLightDet
          * @return whether the detector is occupied.
          */
         boolean getOccupancy();
+
+        /**
+         * Returns relative contours (for split detectors).
+         * @return relative contours
+         */
+        default List<Polygon2d> getRelativeContours()
+        {
+            return List.of(getRelativeContour());
+        }
 
         @Override
         DirectedPoint2d getLocation();

@@ -5,7 +5,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,20 +15,13 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 
 import org.djunits.value.vdouble.scalar.Duration;
-import org.djunits.value.vdouble.scalar.Length;
 import org.djutils.eval.Eval;
 import org.opentrafficsim.base.OtsRuntimeException;
 import org.opentrafficsim.base.logger.Logger;
 import org.opentrafficsim.core.definitions.Definitions;
 import org.opentrafficsim.core.dsol.OtsSimulatorInterface;
-import org.opentrafficsim.core.gtu.RelativePosition;
 import org.opentrafficsim.core.network.NetworkException;
-import org.opentrafficsim.core.object.DetectorType;
-import org.opentrafficsim.road.network.CrossSectionLink;
-import org.opentrafficsim.road.network.Lane;
 import org.opentrafficsim.road.network.RoadNetwork;
-import org.opentrafficsim.road.network.factory.xml.utils.ParseUtil;
-import org.opentrafficsim.road.network.object.detector.TrafficLightDetector;
 import org.opentrafficsim.trafficcontrol.FixedTimeController;
 import org.opentrafficsim.trafficcontrol.FixedTimeController.SignalGroup;
 import org.opentrafficsim.trafficcontrol.TrafficControlException;
@@ -42,10 +34,6 @@ import org.opentrafficsim.xml.generated.Control.FixedTime.Cycle;
 import org.opentrafficsim.xml.generated.Control.TrafCod.Console;
 import org.opentrafficsim.xml.generated.ControlType;
 import org.opentrafficsim.xml.generated.ControlType.SignalGroup.TrafficLight;
-import org.opentrafficsim.xml.generated.LaneLinkType;
-import org.opentrafficsim.xml.generated.ResponsiveControlType.Detector;
-import org.opentrafficsim.xml.generated.ResponsiveControlType.Detector.MultipleLane;
-import org.opentrafficsim.xml.generated.ResponsiveControlType.Detector.SingleLane;
 import org.opentrafficsim.xml.generated.ScenarioType;
 
 import jakarta.xml.bind.DatatypeConverter;
@@ -203,48 +191,6 @@ public final class ControlParser
             // this.trafCOD.traceVariablesOfStream(TrafficController.NO_STREAM, true);
             // this.trafCOD.traceVariablesOfStream(11, true);
             // this.trafCOD.traceVariable("MRV", 11, true);
-            for (Detector detector : trafCod.getDetector())
-            {
-                if (null != detector.getSingleLane())
-                {
-                    // Handle single lane detector
-                    SingleLane singleLaneDetector = detector.getSingleLane();
-                    CrossSectionLink link = NetworkParser.getLink(otsNetwork, singleLaneDetector.getLink().get(eval));
-                    Lane lane = (Lane) link.getCrossSectionElement(singleLaneDetector.getLane().get(eval)).orElseThrow();
-                    Length entryPosition =
-                            ParseUtil.parseLengthBeginEnd(singleLaneDetector.getEntryPosition().get(eval), lane.getLength());
-                    Length exitPosition =
-                            ParseUtil.parseLengthBeginEnd(singleLaneDetector.getExitPosition().get(eval), lane.getLength());
-                    DetectorType detectorType = definitions.getOrThrow(DetectorType.class, detector.getType().get(eval));
-                    new TrafficLightDetector(detector.getId(), lane, entryPosition, lane, exitPosition, null,
-                            RelativePosition.FRONT, RelativePosition.REAR, detectorType);
-                }
-                else
-                {
-                    // Handle detector spanning multiple lanes
-                    MultipleLane multiLaneDetector = detector.getMultipleLane();
-                    CrossSectionLink entryLink = NetworkParser.getLink(otsNetwork, multiLaneDetector.getEntryLink().get(eval));
-                    Lane entryLane =
-                            (Lane) entryLink.getCrossSectionElement(multiLaneDetector.getEntryLane().get(eval)).orElseThrow();
-                    Length entryPosition = ParseUtil.parseLengthBeginEnd(multiLaneDetector.getEntryPosition().get(eval),
-                            entryLane.getLength());
-                    CrossSectionLink exitLink = NetworkParser.getLink(otsNetwork, multiLaneDetector.getExitLink().get(eval));
-                    Lane exitLane =
-                            (Lane) exitLink.getCrossSectionElement(multiLaneDetector.getExitLane().get(eval)).orElseThrow();
-                    Length exitPosition =
-                            ParseUtil.parseLengthBeginEnd(multiLaneDetector.getExitPosition().get(eval), exitLane.getLength());
-                    List<Lane> intermediateLanes = new ArrayList<>();
-                    for (LaneLinkType linkAndLane : multiLaneDetector.getIntermediateLanes())
-                    {
-                        CrossSectionLink link = NetworkParser.getLink(otsNetwork, linkAndLane.getLink().get(eval));
-                        intermediateLanes
-                                .add((Lane) link.getCrossSectionElement(linkAndLane.getLane().get(eval)).orElseThrow());
-                    }
-                    DetectorType detectorType = definitions.getOrThrow(DetectorType.class, detector.getType().get(eval));
-                    new TrafficLightDetector(detector.getId(), entryLane, entryPosition, exitLane, exitPosition,
-                            intermediateLanes, RelativePosition.FRONT, RelativePosition.REAR, detectorType);
-                }
-            }
             // TODO get the TrafCOD program, etc.
         }
     }

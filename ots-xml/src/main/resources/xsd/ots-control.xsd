@@ -42,47 +42,6 @@
     <xsd:attribute name="EndTime" type="ots:string" use="optional" />
   </xsd:complexType>
 
-  <xsd:complexType name="ResponsiveControlType">
-    <xsd:complexContent>
-      <xsd:extension base="ots:ControlType">
-        <xsd:sequence>
-          <xsd:element name="Detector" minOccurs="1" maxOccurs="unbounded">
-            <xsd:complexType>
-              <xsd:choice>
-                <xsd:element name="MultipleLane">
-                  <xsd:complexType>
-                    <xsd:sequence>
-                      <xsd:element name="EntryLink" type="ots:string" />
-                      <xsd:element name="EntryLane" type="ots:string" />
-                      <xsd:element name="EntryPosition" type="ots:LengthBeginEndType" />
-                      <xsd:element name="IntermediateLanes" type="ots:LaneLinkType" minOccurs="0"
-                        maxOccurs="unbounded" />
-                      <xsd:element name="ExitLink" type="ots:string" />
-                      <xsd:element name="ExitLane" type="ots:string" />
-                      <xsd:element name="ExitPosition" type="ots:LengthBeginEndType" />
-                    </xsd:sequence>
-                  </xsd:complexType>
-                </xsd:element>
-                <xsd:element name="SingleLane">
-                  <xsd:complexType>
-                    <xsd:sequence>
-                      <xsd:element name="Link" type="ots:string" />
-                      <xsd:element name="Lane" type="ots:string" />
-                      <xsd:element name="EntryPosition" type="ots:LengthBeginEndType" />
-                      <xsd:element name="ExitPosition" type="ots:LengthBeginEndType" />
-                    </xsd:sequence>
-                  </xsd:complexType>
-                </xsd:element>
-              </xsd:choice>
-              <xsd:attribute name="Id" type="ots:IdType" use="required" />
-              <xsd:attribute name="Type" type="ots:string" use="required" />
-            </xsd:complexType>
-          </xsd:element>
-        </xsd:sequence>
-      </xsd:extension>
-    </xsd:complexContent>
-  </xsd:complexType>
-
   <xsd:element name="Control">
     <xsd:complexType>
       <xsd:choice minOccurs="1" maxOccurs="unbounded">
@@ -131,7 +90,7 @@
         <xsd:element name="TrafCod" minOccurs="0" maxOccurs="unbounded">
           <xsd:complexType>
             <xsd:complexContent>
-              <xsd:extension base="ots:ResponsiveControlType">
+              <xsd:extension base="ots:ControlType">
                 <xsd:sequence>
                   <xsd:choice>
                     <xsd:element name="Program">
